@@ -1,0 +1,65 @@
+{
+  "name": "Landing Page & Research Kit",
+  "slug": "landing-page-research-kit",
+  "version": "1.0.0",
+  "description": "High-conversion landing page and competitive research toolkit with Firecrawl scraping, Context7 docs, and design tokens.",
+  "mcps": {
+    "context7": {
+      "type": "local",
+      "command": "npx",
+      "args": ["-y", "@upstash/context7-mcp@latest"]
+    },
+    "firecrawl": {
+      "type": "local",
+      "command": "npx",
+      "args": ["-y", "firecrawl-mcp@latest"],
+      "env": {
+        "FIRECRAWL_API_KEY": "{env:FIRECRAWL_API_KEY}"
+      }
+    }
+  },
+  "skills": [
+    {
+      "slug": "frontend-design-system",
+      "content": "---\nname: frontend-design-system\ndescription: Design principles to eradicate generic AI UI and enforce cohesive typography, spacing, and contrast\n---\n\n# Frontend Design System & Anti-Slop Guidelines\n\n## Core Principles\n1. **Calibrated Typography Scale**: Never use arbitrary font sizes. Adhere to a strict geometric scale (12px, 14px, 16px, 20px, 24px, 32px, 48px) with explicit tracking and line-height.\n2. **Intentional Color Tokens**: Avoid washed-out neon gradients and generic grey-on-white defaults. Anchor backgrounds to deep neutrals (e.g. zinc-950) with high-contrast foreground text (minimum 4.5:1 WCAG ratio).\n3. **Cohesive 4px/8px Spatial Rhythm**: All padding, margins, and gaps must follow standard 4px/8px multipliers. Eliminate random spacing.\n4. **Purposeful Micro-Interactions**: Use crisp CSS transitions (150-200ms ease-out) for hover, active, and focus states. Every interactive element must have a visible keyboard focus ring.\n5. **No AI Clichés**: Ban placeholder hero illustrations, floating purple gradient blobs, and unstyled card borders that make interfaces look templated.\n"
+    },
+    {
+      "slug": "strict-zod-api",
+      "content": "---\nname: strict-zod-api\ndescription: Strict contract-first API development using Zod schemas and inferred TypeScript types\n---\n\n# Strict Zod API Contracts\n\n## Guidelines\n1. **Single Source of Truth**: Define request payloads and response contracts as Zod schemas. Infer static types via `z.infer<typeof Schema>`.\n2. **Never Cast With `as`**: Parse or safeParse incoming untrusted data. Handle validation issues before domain logic runs.\n3. **Consistent Error Envelopes**: Return structured error arrays with `issues: [{ path, message }]` on 400 Bad Request.\n4. **Strict Object Shapes**: Prefer `.strict()` or `.strip()` to eliminate unexpected payload properties.\n"
+    }
+  ],
+  "rules": [
+    {
+      "slug": "typescript-strict",
+      "content": "# TypeScript Strict Guardrails\n\n- Enable `strict: true` and `noUncheckedIndexedAccess: true` in tsconfig.\n- Never use `any`. Use `unknown` for unverified data and narrow with Zod or type guards.\n- Avoid non-null assertions (`!`). Prefer explicit null checks or fallback defaults.\n- Type all exported function signatures and public API return values.\n",
+      "globs": ["**/*.ts", "**/*.tsx"]
+    },
+    {
+      "slug": "no-secret-leaks",
+      "content": "# Zero Secret Leaks Policy\n\n- NEVER hardcode API keys, personal access tokens, or private keys in source files or config.\n- Always reference secrets via environment variables (`process.env` or `${VAR}` in configs).\n- Document all required environment variables in `.env.example` with descriptive placeholder comments.\n- Verify that secret tokens (e.g. `sk-`, `ghp_`, `AKIA`) are never committed to git history.\n"
+    }
+  ],
+  "env": {
+    "FIRECRAWL_API_KEY": "Firecrawl API Key"
+  },
+  "prompts": [
+    {
+      "title": "Competitive Research & Layout Brief",
+      "stage": "plan",
+      "prompt": "Use Firecrawl to research competitor positioning, extract design tokens, and draft a high-converting layout hierarchy with clear value props."
+    },
+    {
+      "title": "Craft Anti-Generic Responsive UI",
+      "stage": "build",
+      "prompt": "Build the landing page with custom typography scales, 4px/8px rhythm, high-contrast dark theme, and micro-interactions."
+    },
+    {
+      "title": "Lighthouse, Contrast & WCAG Audit",
+      "stage": "audit",
+      "prompt": "Audit typography contrast, responsive mobile breakpoints, and verify all form inputs parse cleanly with Zod schemas."
+    }
+  ],
+  "envHints": {
+    "FIRECRAWL_API_KEY": "Get your API key at https://www.firecrawl.dev/app/api-keys"
+  }
+}

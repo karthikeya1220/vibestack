@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { mcpServersSchema } from "./mcp";
 
+/** One kickstarter prompt carried by a stack bundle. */
+export const manifestPromptSchema = z.object({
+  title: z.string().min(1),
+  stage: z.enum(["plan", "build", "audit"]),
+  prompt: z.string().min(1),
+});
+export type ManifestPrompt = z.infer<typeof manifestPromptSchema>;
+
 /** One portable skill payload carried by a stack bundle. */
 export const manifestSkillSchema = z.object({
   slug: z
@@ -48,10 +56,15 @@ export const ManifestSchema = z.object({
   rules: z.array(manifestRuleSchema).default([]),
   /** Required environment variables: key -> description for `.env.example`. */
   env: z.record(z.string().min(1), z.string()).default({}),
+  /** Kickstarter prompts for AI agents (Plan -> Build -> Audit). */
+  prompts: z.array(manifestPromptSchema).default([]),
+  /** Environment variable hints: key -> instructions / URL to obtain key. */
+  envHints: z.record(z.string().min(1), z.string()).default({}),
 });
 export type Manifest = z.infer<typeof ManifestSchema>;
 
 export * from "./api";
+export * from "./doctor";
 export * from "./linter";
 export * from "./manifest";
 export * from "./mcp";

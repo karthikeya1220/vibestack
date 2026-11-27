@@ -49,10 +49,36 @@
     {
       "slug": "no-secret-leaks",
       "content": "# Zero Secret Leaks Policy\n\n- NEVER hardcode API keys, personal access tokens, or private keys in source files or config.\n- Always reference secrets via environment variables (`process.env` or `${VAR}` in configs).\n- Document all required environment variables in `.env.example` with descriptive placeholder comments.\n- Verify that secret tokens (e.g. `sk-`, `ghp_`, `AKIA`) are never committed to git history.\n"
+    },
+    {
+      "slug": "no-idors-or-unvalidated-inputs",
+      "content": "# Prevent IDORs & Unvalidated Inputs Policy\n\n- Every public API endpoint and Server Action must validate its payload against a strict Zod schema before processing.\n- NEVER query the database with a user-supplied ID without verifying that the authenticated user owns or has access to that record.\n- Do not expose internal sequential database IDs; prefer UUIDv4 or prefixed nanoids (e.g. `usr_123`, `org_456`).\n- Test authorization boundaries: verify that user A cannot view, edit, or delete user B's resources even with knowledge of the resource ID.\n",
+      "globs": ["**/api/**", "**/actions/**", "**/server/**"]
     }
   ],
   "env": {
     "SUPABASE_ACCESS_TOKEN": "Supabase Personal Access Token",
     "GITHUB_PERSONAL_ACCESS_TOKEN": "GitHub Personal Access Token with repo scope"
+  },
+  "prompts": [
+    {
+      "title": "App Router & Entity Relationship Plan",
+      "stage": "plan",
+      "prompt": "Define the Next.js App Router route hierarchy, Server Component data fetching boundaries, and Supabase RLS policies before writing code."
+    },
+    {
+      "title": "Implement Server Components & Actions",
+      "stage": "build",
+      "prompt": "Scaffold App Router pages with collocated data fetching, streaming loading states, and Zod-validated Server Actions."
+    },
+    {
+      "title": "RLS Leak & Type Safety Audit",
+      "stage": "audit",
+      "prompt": "Verify that every Supabase table has active RLS policies with auth.uid() checks and confirm zero type errors across strict TypeScript mode."
+    }
+  ],
+  "envHints": {
+    "SUPABASE_ACCESS_TOKEN": "Get token at https://supabase.com/dashboard/account/tokens",
+    "GITHUB_PERSONAL_ACCESS_TOKEN": "Create personal access token at https://github.com/settings/tokens"
   }
 }

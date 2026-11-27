@@ -1,0 +1,88 @@
+{
+  "name": "AI SaaS Starter (Auth + Billing + DB)",
+  "slug": "ai-saas-starter",
+  "version": "1.0.0",
+  "description": "Turn-key AI SaaS stack with Supabase auth/DB, Stripe billing webhooks, Context7 docs, and strict RBAC guards.",
+  "mcps": {
+    "context7": {
+      "type": "local",
+      "command": "npx",
+      "args": ["-y", "@upstash/context7-mcp@latest"]
+    },
+    "supabase": {
+      "type": "local",
+      "command": "npx",
+      "args": ["-y", "@supabase/mcp-server-supabase@latest"],
+      "env": {
+        "SUPABASE_ACCESS_TOKEN": "{env:SUPABASE_ACCESS_TOKEN}"
+      }
+    },
+    "stripe": {
+      "type": "local",
+      "command": "npx",
+      "args": ["-y", "@stripe/mcp@latest"],
+      "env": {
+        "STRIPE_SECRET_KEY": "{env:STRIPE_SECRET_KEY}"
+      }
+    }
+  },
+  "skills": [
+    {
+      "slug": "frontend-design-system",
+      "content": "---\nname: frontend-design-system\ndescription: Design principles to eradicate generic AI UI and enforce cohesive typography, spacing, and contrast\n---\n\n# Frontend Design System & Anti-Slop Guidelines\n\n## Core Principles\n1. **Calibrated Typography Scale**: Never use arbitrary font sizes. Adhere to a strict geometric scale (12px, 14px, 16px, 20px, 24px, 32px, 48px) with explicit tracking and line-height.\n2. **Intentional Color Tokens**: Avoid washed-out neon gradients and generic grey-on-white defaults. Anchor backgrounds to deep neutrals (e.g. zinc-950) with high-contrast foreground text (minimum 4.5:1 WCAG ratio).\n3. **Cohesive 4px/8px Spatial Rhythm**: All padding, margins, and gaps must follow standard 4px/8px multipliers. Eliminate random spacing.\n4. **Purposeful Micro-Interactions**: Use crisp CSS transitions (150-200ms ease-out) for hover, active, and focus states. Every interactive element must have a visible keyboard focus ring.\n5. **No AI Clichés**: Ban placeholder hero illustrations, floating purple gradient blobs, and unstyled card borders that make interfaces look templated.\n"
+    },
+    {
+      "slug": "auth-rbac-guard",
+      "content": "---\nname: auth-rbac-guard\ndescription: Defense-in-depth server-side session validation and Role-Based Access Control\n---\n\n# Server-Side Auth & RBAC Guard\n\n## Defense-in-Depth Guardrails\n1. **Zero Client Trust**: Never trust client-provided `userId`, `orgId`, or `role` fields in request parameters or bodies. Always derive identity from the verified server-side session.\n2. **Mandatory Action Gates**: Every Next.js Server Action or API route must invoke `await verifySession()` at the first line of execution before any data access.\n3. **Explicit Role Checks**: Enforce granular role checks (`admin`, `member`, `viewer`) for mutating actions. Reject unauthorized requests with HTTP 403 Forbidden.\n4. **Tenant Isolation**: Scope all database queries by the verified tenant/workspace ID to prevent Insecure Direct Object Reference (IDOR) data leaks.\n"
+    },
+    {
+      "slug": "stripe-webhook-idempotency",
+      "content": "---\nname: stripe-webhook-idempotency\ndescription: Secure Stripe webhook handler architecture with signature verification and idempotent state mutations\n---\n\n# Stripe Webhook Idempotency & Verification\n\n## Mandatory Protocol\n1. **Raw Body Verification**: Always pass the unparsed raw request body buffer to `stripe.webhooks.constructEvent` with `process.env.STRIPE_WEBHOOK_SECRET`. Never verify parsed JSON.\n2. **Idempotency Ledger**: Record every processed `event.id` in an `idempotent_events` database table with a unique constraint before mutating customer balances or subscriptions.\n3. **Replay Protection**: If `event.id` has already been marked processed, immediately return HTTP 200 without re-executing business logic.\n4. **Fast 200 Acknowledgment**: Acknowledge Stripe within 2 seconds. Offload intensive background operations to asynchronous queues.\n"
+    },
+    {
+      "slug": "strict-zod-api",
+      "content": "---\nname: strict-zod-api\ndescription: Strict contract-first API development using Zod schemas and inferred TypeScript types\n---\n\n# Strict Zod API Contracts\n\n## Guidelines\n1. **Single Source of Truth**: Define request payloads and response contracts as Zod schemas. Infer static types via `z.infer<typeof Schema>`.\n2. **Never Cast With `as`**: Parse or safeParse incoming untrusted data. Handle validation issues before domain logic runs.\n3. **Consistent Error Envelopes**: Return structured error arrays with `issues: [{ path, message }]` on 400 Bad Request.\n4. **Strict Object Shapes**: Prefer `.strict()` or `.strip()` to eliminate unexpected payload properties.\n"
+    }
+  ],
+  "rules": [
+    {
+      "slug": "typescript-strict",
+      "content": "# TypeScript Strict Guardrails\n\n- Enable `strict: true` and `noUncheckedIndexedAccess: true` in tsconfig.\n- Never use `any`. Use `unknown` for unverified data and narrow with Zod or type guards.\n- Avoid non-null assertions (`!`). Prefer explicit null checks or fallback defaults.\n- Type all exported function signatures and public API return values.\n",
+      "globs": ["**/*.ts", "**/*.tsx"]
+    },
+    {
+      "slug": "no-secret-leaks",
+      "content": "# Zero Secret Leaks Policy\n\n- NEVER hardcode API keys, personal access tokens, or private keys in source files or config.\n- Always reference secrets via environment variables (`process.env` or `${VAR}` in configs).\n- Document all required environment variables in `.env.example` with descriptive placeholder comments.\n- Verify that secret tokens (e.g. `sk-`, `ghp_`, `AKIA`) are never committed to git history.\n"
+    },
+    {
+      "slug": "no-idors-or-unvalidated-inputs",
+      "content": "# Prevent IDORs & Unvalidated Inputs Policy\n\n- Every public API endpoint and Server Action must validate its payload against a strict Zod schema before processing.\n- NEVER query the database with a user-supplied ID without verifying that the authenticated user owns or has access to that record.\n- Do not expose internal sequential database IDs; prefer UUIDv4 or prefixed nanoids (e.g. `usr_123`, `org_456`).\n- Test authorization boundaries: verify that user A cannot view, edit, or delete user B's resources even with knowledge of the resource ID.\n",
+      "globs": ["**/api/**", "**/actions/**", "**/server/**"]
+    }
+  ],
+  "env": {
+    "SUPABASE_ACCESS_TOKEN": "Supabase Personal Access Token",
+    "STRIPE_SECRET_KEY": "Stripe Secret Key (sk_test_... or sk_live_...)"
+  },
+  "prompts": [
+    {
+      "title": "SaaS Data Model & Stripe Pricing Plan",
+      "stage": "plan",
+      "prompt": "Analyze required SaaS subscription tiers (free, pro, enterprise), map database tables in Supabase with RLS policies, and design idempotent Stripe webhook endpoints before generating code."
+    },
+    {
+      "title": "Scaffold Auth, Billing & Server Actions",
+      "stage": "build",
+      "prompt": "Implement Supabase auth session gates, Stripe checkout redirection, and webhook signature verification with Zod validation. Keep components strictly typed with zero any."
+    },
+    {
+      "title": "Security, IDOR & Webhook Audit",
+      "stage": "audit",
+      "prompt": "Audit the codebase for potential IDOR vulnerabilities, verify that all webhook events check idempotency, and run full linter checks to ensure 100/100 production readiness."
+    }
+  ],
+  "envHints": {
+    "SUPABASE_ACCESS_TOKEN": "Get token at https://supabase.com/dashboard/account/tokens",
+    "STRIPE_SECRET_KEY": "Get your API key at https://dashboard.stripe.com/apikeys"
+  }
+}

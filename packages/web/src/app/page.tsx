@@ -30,6 +30,11 @@ export default function StackComposerPage() {
   const [selectedSkills, setSelectedSkills] = useState<string[]>(defaultPreset.skills);
   const [selectedRules, setSelectedRules] = useState<string[]>(defaultPreset.rules);
 
+  // Stack Wizard State
+  const [wizardGoal, setWizardGoal] = useState<string>("ai-saas-starter");
+  const [wizardIde, setWizardIde] = useState<"opencode" | "antigravity" | "cursor">("opencode");
+  const [explainLikeNew, setExplainLikeNew] = useState(false);
+
   const [simulateUnsafe, setSimulateUnsafe] = useState(false);
   const [inspectItem, setInspectItem] = useState<CatalogItem | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -55,7 +60,11 @@ export default function StackComposerPage() {
     setSelectedSkills(preset.skills);
     setSelectedRules(preset.rules);
     setSimulateUnsafe(false);
+    setWizardGoal(preset.id);
   };
+
+  const wizardPreset = STARTER_PRESETS.find((p) => p.id === wizardGoal) ?? STARTER_PRESETS[0]!;
+  const wizardCommand = `vibe add http://localhost:3000/api/stacks/${wizardPreset.slug} --env ${wizardIde} --strict`;
 
   const toggleMcp = (id: string) => {
     setSelectedMcps((prev) =>
@@ -75,6 +84,8 @@ export default function StackComposerPage() {
     );
   };
 
+  const activePreset = STARTER_PRESETS.find((p) => p.slug === slug || p.id === wizardGoal);
+
   // Build manifest from active selections
   const manifest = useMemo(() => {
     return buildManifestFromSelection({
@@ -85,9 +96,11 @@ export default function StackComposerPage() {
       selectedMcps,
       selectedSkills,
       selectedRules,
+      prompts: activePreset?.prompts,
+      envHints: activePreset?.envHints,
       injectUnsafeSimulation: simulateUnsafe,
     });
-  }, [name, slug, version, description, selectedMcps, selectedSkills, selectedRules, simulateUnsafe]);
+  }, [name, slug, version, description, selectedMcps, selectedSkills, selectedRules, activePreset, simulateUnsafe]);
 
   // Execute linter live
   const lintReport: LintReport = useMemo(() => {
@@ -255,6 +268,36 @@ export default function StackComposerPage() {
     }
   };
 
+  const contextBudget = lintReport.contextBudget ?? {
+    mcpCount: selectedMcps.length,
+    status: selectedMcps.length >= 7 ? "overloaded" : selectedMcps.length >= 5 ? "heavy" : "optimal",
+    estimatedTokens: selectedMcps.length * 2500,
+  };
+
+  const budgetStyles = (status: string) => {
+    switch (status) {
+      case "optimal":
+        return {
+          pill: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
+          bar: "bg-emerald-500",
+          label: "Optimal",
+        };
+      case "heavy":
+        return {
+          pill: "bg-amber-500/10 text-amber-400 border-amber-500/30",
+          bar: "bg-amber-500",
+          label: "Heavy",
+        };
+      case "overloaded":
+      default:
+        return {
+          pill: "bg-rose-500/10 text-rose-400 border-rose-500/30",
+          bar: "bg-rose-500",
+          label: "Overloaded",
+        };
+    }
+  };
+
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
       {/* Top Navigation Bar */}
@@ -298,6 +341,141 @@ export default function StackComposerPage() {
 
       {/* Main Workbench Layout */}
       <main className="flex-1 max-w-[1700px] w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Goal-Based Stack Wizard Banner */}
+        <section className="lg:col-span-12 p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-zinc-900 via-zinc-900/90 to-zinc-950 border border-zinc-800 shadow-2xl space-y-5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-zinc-800/80 pb-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xl">🎯</span>
+                <h1 className="text-base sm:text-lg font-bold text-white tracking-tight">
+                  Goal-Based Stack Wizard
+                </h1>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  Amateur-Proof
+                </span>
+              </div>
+              <p className="text-xs text-zinc-400 mt-1">
+                Select what you&apos;re building and your target IDE to generate an instant, 100/100 Grade A production stack.
+              </p>
+            </div>
+            <div className="text-xs font-mono text-zinc-400 flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>Auto-Configured for Multi-Agent Workflows</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            {/* Step 1: What are you building? */}
+            <div className="lg:col-span-5 space-y-2.5 flex flex-col justify-between">
+              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-400 font-mono">
+                1. What are you building?
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {STARTER_PRESETS.map((preset) => {
+                  const isSelected = wizardGoal === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      onClick={() => {
+                        setWizardGoal(preset.id);
+                        applyPreset(preset);
+                      }}
+                      className={`text-left p-3 rounded-xl border transition flex flex-col justify-between ${
+                        isSelected
+                          ? "bg-emerald-950/30 border-emerald-500/50 text-white shadow-md shadow-emerald-950/30"
+                          : "bg-zinc-950/60 border-zinc-800/80 hover:border-zinc-700 text-zinc-300"
+                      }`}
+                    >
+                      <div>
+                        <div className="font-bold text-xs">{preset.name}</div>
+                        <div className="text-[11px] text-zinc-400 mt-1 line-clamp-2 leading-relaxed">
+                          {preset.description}
+                        </div>
+                      </div>
+                      <div className="mt-2 text-[10px] text-emerald-400 font-mono">
+                        {preset.mcps.length} MCPs • Grade A
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Step 2: Target IDE */}
+            <div className="lg:col-span-3 space-y-2.5 flex flex-col justify-between">
+              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-400 font-mono">
+                2. Target IDE
+              </div>
+              <div className="grid grid-cols-3 lg:grid-cols-1 gap-2 flex-1">
+                {(
+                  [
+                    { id: "opencode", label: "OpenCode", icon: "⚡", desc: "opencode.json" },
+                    { id: "antigravity", label: "Antigravity", icon: "🪐", desc: ".agents/mcp_config.json" },
+                    { id: "cursor", label: "Cursor", icon: "🖱️", desc: ".cursor/mcp.json" },
+                  ] as const
+                ).map((ide) => {
+                  const isSelected = wizardIde === ide.id;
+                  return (
+                    <button
+                      key={ide.id}
+                      onClick={() => setWizardIde(ide.id)}
+                      className={`text-left p-3 rounded-xl border transition flex items-center justify-between ${
+                        isSelected
+                          ? "bg-emerald-950/30 border-emerald-500/50 text-white"
+                          : "bg-zinc-950/60 border-zinc-800/80 hover:border-zinc-700 text-zinc-300"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-base">{ide.icon}</span>
+                        <div>
+                          <div className="font-bold text-xs">{ide.label}</div>
+                          <div className="text-[10px] font-mono text-zinc-500">{ide.desc}</div>
+                        </div>
+                      </div>
+                      {isSelected && <span className="text-emerald-400 text-xs font-bold">✔</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Step 3: Exact 1-Command Install */}
+            <div className="lg:col-span-4 p-4 rounded-xl bg-zinc-950 border border-zinc-800 flex flex-col justify-between gap-3">
+              <div>
+                <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-zinc-400 font-mono">
+                  <span>3. 1-Command CLI Install</span>
+                  <span className="text-[10px] text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
+                    Strict Ready
+                  </span>
+                </div>
+                <p className="text-[11px] text-zinc-400 mt-1">
+                  Run this in your project terminal to install <span className="text-white font-medium">{wizardPreset.name}</span> directly into <span className="text-white font-medium capitalize">{wizardIde}</span>.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-lg bg-zinc-900 border border-zinc-800 font-mono text-xs text-emerald-400 break-all leading-relaxed">
+                <code>{wizardCommand}</code>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => copyToClipboard(wizardCommand, "wizard-cmd")}
+                  className="flex-1 py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5"
+                >
+                  <span>{copiedKey === "wizard-cmd" ? "✔" : "📋"}</span>
+                  <span>{copiedKey === "wizard-cmd" ? "Copied Command!" : "Copy Install Command"}</span>
+                </button>
+                <button
+                  onClick={() => applyPreset(wizardPreset)}
+                  className="py-2 px-3 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-medium border border-zinc-700 transition"
+                >
+                  Apply Preset
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* ================================================================= */}
         {/* LEFT COLUMN: Metadata, Presets & Building Blocks (Col 1-7)        */}
         {/* ================================================================= */}
@@ -310,7 +488,7 @@ export default function StackComposerPage() {
               </h2>
               <span className="text-xs text-zinc-500">Pick a production baseline</span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
               {STARTER_PRESETS.map((preset) => {
                 const isActive =
                   name === preset.name &&
@@ -659,7 +837,7 @@ export default function StackComposerPage() {
                   <span>🔬</span> Production Readiness Audit
                 </h2>
                 <p className="text-[11px] text-zinc-500 mt-0.5">
-                  Live execution of 6 deterministic rules
+                  Live execution of 7 deterministic rules
                 </p>
               </div>
 
@@ -699,6 +877,32 @@ export default function StackComposerPage() {
               </div>
             </div>
 
+            {/* Context Footprint Meter */}
+            <div className="p-3 rounded-xl bg-zinc-950/80 border border-zinc-800/80 space-y-2">
+              <div className="flex items-center justify-between text-xs font-mono">
+                <span className="text-zinc-400">Context Footprint</span>
+                <span
+                  className={`text-[10px] uppercase px-2 py-0.5 rounded border font-semibold ${
+                    budgetStyles(contextBudget.status).pill
+                  }`}
+                >
+                  {budgetStyles(contextBudget.status).label}
+                </span>
+              </div>
+              <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-300 ${budgetStyles(contextBudget.status).bar}`}
+                  style={{
+                    width: `${Math.min(100, Math.max(15, (contextBudget.mcpCount / 8) * 100))}%`,
+                  }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-zinc-400 font-mono">
+                <span>~{contextBudget.estimatedTokens.toLocaleString()} tokens</span>
+                <span>{contextBudget.mcpCount} MCPs active</span>
+              </div>
+            </div>
+
             {/* Simulation Toggle */}
             <div className="p-3 rounded-lg bg-zinc-950/80 border border-zinc-800 flex items-center justify-between">
               <div>
@@ -722,20 +926,29 @@ export default function StackComposerPage() {
             <div>
               <div className="flex items-center justify-between text-xs text-zinc-400 mb-2 font-mono">
                 <span>Findings ({lintReport.findings.length})</span>
-                <span>Rule Order</span>
+                <button
+                  onClick={() => setExplainLikeNew(!explainLikeNew)}
+                  className={`text-[11px] px-2 py-0.5 rounded border font-mono transition flex items-center gap-1 ${
+                    explainLikeNew
+                      ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                      : "bg-zinc-800 text-zinc-400 border-zinc-700 hover:text-zinc-200"
+                  }`}
+                >
+                  <span>💡</span> Explain Like I&apos;m New: {explainLikeNew ? "ON" : "OFF"}
+                </button>
               </div>
 
               {lintReport.findings.length === 0 ? (
                 <div className="p-3 rounded-lg bg-emerald-950/10 border border-emerald-500/20 text-xs text-emerald-300 flex items-center gap-2">
                   <span className="text-emerald-400 font-bold">✔</span>
-                  <span>All 6 deterministic rules passed. Zero security or transport violations detected.</span>
+                  <span>All 7 deterministic rules passed. Zero security or transport violations detected.</span>
                 </div>
               ) : (
-                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
                   {lintReport.findings.map((finding, idx) => (
                     <div
                       key={idx}
-                      className="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800/90 text-xs flex flex-col gap-1"
+                      className="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800/90 text-xs flex flex-col gap-1.5"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-1.5 font-mono">
@@ -748,16 +961,23 @@ export default function StackComposerPage() {
                           </span>
                           <span className="text-zinc-200 font-semibold">{finding.ruleId}</span>
                         </div>
-                        <span className="text-rose-400 font-mono text-[11px] font-bold">
-                          -{finding.penalty} pts
+                        <span className="text-zinc-400 font-mono text-[11px]">
+                          {finding.penalty > 0 ? `-${finding.penalty} pts` : "info"}
                         </span>
                       </div>
                       <div className="font-mono text-[11px] text-zinc-400 truncate">
                         path: <span className="text-zinc-300">{finding.path}</span>
                       </div>
-                      <div className="text-zinc-400 text-[11px] leading-relaxed">
-                        {finding.message}
-                      </div>
+                      {explainLikeNew && finding.plainEnglish ? (
+                        <div className="p-2 rounded bg-amber-500/10 border border-amber-500/20 text-amber-200 text-xs leading-relaxed">
+                          <span className="font-semibold block mb-0.5">Why this matters:</span>
+                          {finding.plainEnglish}
+                        </div>
+                      ) : (
+                        <div className="text-zinc-400 text-[11px] leading-relaxed">
+                          {finding.message}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -796,6 +1016,50 @@ export default function StackComposerPage() {
           {publishError && (
             <div className="p-2.5 rounded-lg bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs font-mono">
               {publishError}
+            </div>
+          )}
+
+          {/* First 3 Prompts to Run Card */}
+          {manifest.prompts && manifest.prompts.length > 0 && (
+            <div className="p-4 rounded-xl bg-gradient-to-b from-zinc-900 to-zinc-950 border border-zinc-800 flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-white flex items-center gap-1.5">
+                    <span>🚀</span> First 3 Prompts to Run
+                  </h3>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">
+                    Sequenced prompts to paste into your agent after install
+                  </p>
+                </div>
+                <span className="text-[10px] font-mono uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded">
+                  Plan → Build → Audit
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                {manifest.prompts.map((p, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3 rounded-lg bg-zinc-950/90 border border-zinc-800/80 text-xs flex flex-col gap-1.5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.2 rounded border bg-blue-500/20 text-blue-300 border-blue-500/30">
+                        {p.stage}
+                      </span>
+                      <button
+                        onClick={() => copyToClipboard(p.prompt, `composer-prompt-${idx}`)}
+                        className="text-[10px] font-mono text-zinc-400 hover:text-white px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 transition"
+                      >
+                        {copiedKey === `composer-prompt-${idx}` ? "Copied!" : "Copy Prompt"}
+                      </button>
+                    </div>
+                    <div className="font-semibold text-zinc-200 text-xs">{p.title}</div>
+                    <div className="text-[11px] text-zinc-400 line-clamp-2 leading-relaxed">
+                      {p.prompt}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 

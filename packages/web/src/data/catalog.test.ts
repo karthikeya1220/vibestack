@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { lintManifest } from "@vibestack/linter";
 import { ManifestSchema } from "@vibestack/schema";
@@ -10,6 +12,13 @@ import {
 } from "./catalog";
 
 describe("Catalog & Presets", () => {
+  it("has exactly 8 MCPs, 8 Skills, 4 Rules, and 4 Starter Presets", () => {
+    expect(CATALOG_MCPS).toHaveLength(8);
+    expect(CATALOG_SKILLS).toHaveLength(8);
+    expect(CATALOG_RULES).toHaveLength(4);
+    expect(STARTER_PRESETS).toHaveLength(4);
+  });
+
   it("verifies every single MCP server is schema-valid and scores 100/A individually", () => {
     for (const mcp of CATALOG_MCPS) {
       const manifest = buildManifestFromSelection({
@@ -73,10 +82,13 @@ describe("Catalog & Presets", () => {
     }
   });
 
-  it("verifies all 3 starter presets pass ManifestSchema and achieve Grade A (100/100)", () => {
-    expect(STARTER_PRESETS).toHaveLength(3);
+  it("verifies all 4 starter presets pass ManifestSchema and achieve Grade A (100/100) with 3 kickstarter prompts", () => {
+    expect(STARTER_PRESETS).toHaveLength(4);
 
     for (const preset of STARTER_PRESETS) {
+      expect(preset.prompts).toHaveLength(3);
+      expect(preset.prompts.map((p) => p.stage)).toEqual(["plan", "build", "audit"]);
+
       const manifest = buildManifestFromSelection({
         name: preset.name,
         slug: preset.slug,
@@ -85,10 +97,36 @@ describe("Catalog & Presets", () => {
         selectedMcps: preset.mcps,
         selectedSkills: preset.skills,
         selectedRules: preset.rules,
+        prompts: preset.prompts,
+        envHints: preset.envHints,
       });
 
       expect(() => ManifestSchema.parse(manifest)).not.toThrow();
       const report = lintManifest(manifest);
+      expect(report.score).toBe(100);
+      expect(report.grade).toBe("A");
+      expect(report.passed).toBe(true);
+      expect(report.findings).toEqual([]);
+      expect(report.contextBudget?.status).toBe("optimal");
+    }
+  });
+
+  it("verifies all stack files in stacks/*.json pass ManifestSchema and score 100/A", () => {
+    const stackFiles = [
+      "ai-saas-starter.json",
+      "nextjs-supabase-saas.json",
+      "agentic-e2e-rig.json",
+      "landing-page-research-kit.json",
+    ];
+
+    const repoRoot = path.resolve(__dirname, "../../../..");
+    for (const file of stackFiles) {
+      const fullPath = path.join(repoRoot, "stacks", file);
+      const raw = readFileSync(fullPath, "utf8");
+      const json = JSON.parse(raw);
+      const parsed = ManifestSchema.parse(json);
+      expect(parsed.prompts).toHaveLength(3);
+      const report = lintManifest(parsed);
       expect(report.score).toBe(100);
       expect(report.grade).toBe("A");
       expect(report.passed).toBe(true);

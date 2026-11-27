@@ -35,7 +35,13 @@ describe("lintManifest", () => {
   it("scores a clean bundle as a perfect A with zero findings", () => {
     const report = lintManifest(cleanBundle());
 
-    expect(report).toEqual({ score: 100, grade: "A", passed: true, findings: [] });
+    expect(report).toEqual({
+      score: 100,
+      grade: "A",
+      passed: true,
+      findings: [],
+      contextBudget: { mcpCount: 2, status: "optimal", estimatedTokens: 5000 },
+    });
     // The report is always schema-valid (score bounds, grade enum, penalties).
     expect(() => lintReportSchema.parse(report)).not.toThrow();
   });
@@ -619,6 +625,104 @@ describe("lintManifest", () => {
       expect(report.score).toBe(0);
       expect(report.grade).toBe("F");
       expect(report.passed).toBe(false);
+    });
+  });
+
+  describe("amateur-proof plainEnglish explanations", () => {
+    it("attaches plainEnglish guidance to every finding", () => {
+      const report = lintManifest(
+        parse({
+          name: "Findings with explanations",
+          slug: "findings-explanations",
+          version: "1.0.0",
+          description: "Multiple findings",
+          mcps: {
+            unpinned: { type: "local", command: "npx", args: ["tool"] },
+            insecure: { type: "remote", url: "http://api.example.com/mcp" },
+            leaky: { type: "local", command: "node", env: { K: "sk-123456789012345678" } },
+          },
+          skills: [{ slug: "danger", content: "rm -rf /\n" }],
+          rules: [],
+          env: {},
+        }),
+      );
+
+      expect(report.findings.length).toBeGreaterThanOrEqual(4);
+      for (const finding of report.findings) {
+        expect(finding.plainEnglish).toBeDefined();
+        expect(typeof finding.plainEnglish).toBe("string");
+        expect(finding.plainEnglish!.length).toBeGreaterThan(10);
+      }
+    });
+  });
+
+  describe("contextBudget", () => {
+    it("computes optimal context budget for 1-4 servers", () => {
+      const report = lintManifest(cleanBundle());
+      expect(report.contextBudget).toEqual({
+        mcpCount: 2,
+        status: "optimal",
+        estimatedTokens: 5000,
+      });
+      expect(findingsOf(report, "context-budget-overload")).toHaveLength(0);
+    });
+
+    it("computes heavy context budget for 5-6 servers", () => {
+      const mcps: Record<string, { type: "remote"; url: string }> = {};
+      for (let i = 1; i <= 5; i++) {
+        mcps[`server${i}`] = { type: "remote", url: `https://s${i}.example.com/mcp` };
+      }
+      const report = lintManifest(
+        parse({
+          name: "Five Servers",
+          slug: "five-servers",
+          version: "1.0.0",
+          description: "Heavy budget",
+          mcps,
+          skills: [{ slug: "s", content: "ok" }],
+          rules: [],
+          env: {},
+        }),
+      );
+
+      expect(report.contextBudget).toEqual({
+        mcpCount: 5,
+        status: "heavy",
+        estimatedTokens: 12500,
+      });
+      expect(findingsOf(report, "context-budget-overload")).toHaveLength(0);
+    });
+
+    it("computes overloaded budget and emits info finding for 7+ servers without penalty", () => {
+      const mcps: Record<string, { type: "remote"; url: string }> = {};
+      for (let i = 1; i <= 7; i++) {
+        mcps[`server${i}`] = { type: "remote", url: `https://s${i}.example.com/mcp` };
+      }
+      const report = lintManifest(
+        parse({
+          name: "Seven Servers",
+          slug: "seven-servers",
+          version: "1.0.0",
+          description: "Overloaded budget",
+          mcps,
+          skills: [{ slug: "s", content: "ok" }],
+          rules: [],
+          env: {},
+        }),
+      );
+
+      expect(report.contextBudget).toEqual({
+        mcpCount: 7,
+        status: "overloaded",
+        estimatedTokens: 17500,
+      });
+      const overloadFindings = findingsOf(report, "context-budget-overload");
+      expect(overloadFindings).toHaveLength(1);
+      expect(overloadFindings[0]?.severity).toBe("info");
+      expect(overloadFindings[0]?.penalty).toBe(0);
+      expect(overloadFindings[0]?.plainEnglish).toContain("context window");
+      expect(report.score).toBe(100);
+      expect(report.passed).toBe(true);
     });
   });
 });

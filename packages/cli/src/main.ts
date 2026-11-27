@@ -10,6 +10,7 @@ import {
   type VibeManifest,
 } from "@vibestack/schema";
 import { adapters, getAdapter } from "./adapters";
+import { runDoctor } from "./doctor";
 import { CliError } from "./errors";
 import { readTextIfExists, serializeJson, writeText } from "./io";
 import {
@@ -38,6 +39,7 @@ Usage:
   vibe init [--root <dir>]                          Detect environments and create vibestack.json if missing
   vibe add <file-or-url> [--root <dir>] [--env <id>] [--strict]  Install a stack bundle (MCPs, skills, rules, .env.example)
   vibe lint <file-or-url>                           Score a bundle 0-100 for production readiness (exits 1 when it fails)
+  vibe doctor [--root <dir>]                        Check required environment variables and MCP command health
   vibe install [--root <dir>] [--env <id>]          Sync shared config into agent environments
   vibe status  [--root <dir>] [--env <id>]          Report sync state (exits 1 when out of sync)
   vibe --version                                    Print the CLI version
@@ -290,6 +292,10 @@ export async function runCli(argv: readonly string[]): Promise<void> {
       await runLint(manifestFile);
       return;
     }
+    case "doctor":
+      expectNoMoreArgs(options, "doctor");
+      await runDoctor(options.root);
+      return;
     case "install":
       expectNoMoreArgs(options, "install");
       await runInstall(options.root, options.env);

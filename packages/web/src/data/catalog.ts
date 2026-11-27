@@ -1,6 +1,7 @@
 import {
   ManifestSchema,
   type Manifest,
+  type ManifestPrompt,
   type ManifestRule,
   type ManifestSkill,
   type McpServer,
@@ -18,6 +19,7 @@ export interface CatalogMcpItem extends CatalogItemMetadata {
   category: "mcp";
   server: McpServer;
   envVars: Record<string, string>;
+  envHints?: Record<string, string>;
 }
 
 export interface CatalogSkillItem extends CatalogItemMetadata {
@@ -41,10 +43,12 @@ export interface Preset {
   mcps: string[]; // catalog IDs
   skills: string[]; // catalog IDs
   rules: string[]; // catalog IDs
+  prompts: ManifestPrompt[];
+  envHints?: Record<string, string>;
 }
 
 // ---------------------------------------------------------------------------
-// MCP Servers (5)
+// MCP Servers (8 total)
 // ---------------------------------------------------------------------------
 
 export const CATALOG_MCPS: CatalogMcpItem[] = [
@@ -91,6 +95,9 @@ export const CATALOG_MCPS: CatalogMcpItem[] = [
     envVars: {
       GITHUB_PERSONAL_ACCESS_TOKEN: "GitHub Personal Access Token with repo scope",
     },
+    envHints: {
+      GITHUB_PERSONAL_ACCESS_TOKEN: "Create personal access token at https://github.com/settings/tokens",
+    },
   },
   {
     id: "supabase",
@@ -108,6 +115,9 @@ export const CATALOG_MCPS: CatalogMcpItem[] = [
     },
     envVars: {
       SUPABASE_ACCESS_TOKEN: "Supabase Personal Access Token",
+    },
+    envHints: {
+      SUPABASE_ACCESS_TOKEN: "Get token at https://supabase.com/dashboard/account/tokens",
     },
   },
   {
@@ -127,11 +137,77 @@ export const CATALOG_MCPS: CatalogMcpItem[] = [
     envVars: {
       DATABASE_URL: "PostgreSQL connection string (postgresql://user:pass@host:5432/dbname)",
     },
+    envHints: {
+      DATABASE_URL: "Configure database URL from your PostgreSQL provider dashboard",
+    },
+  },
+  {
+    id: "stripe",
+    name: "Stripe Payments MCP",
+    description: "Inspect products, test checkouts, and verify webhook delivery directly with agent tools.",
+    category: "mcp",
+    tags: ["payments", "billing", "stripe", "saas"],
+    server: {
+      type: "local",
+      command: "npx",
+      args: ["-y", "@stripe/mcp@latest"],
+      env: {
+        STRIPE_SECRET_KEY: "{env:STRIPE_SECRET_KEY}",
+      },
+    },
+    envVars: {
+      STRIPE_SECRET_KEY: "Stripe Secret Key (sk_test_... or sk_live_...)",
+    },
+    envHints: {
+      STRIPE_SECRET_KEY: "Get your API key at https://dashboard.stripe.com/apikeys",
+    },
+  },
+  {
+    id: "sentry",
+    name: "Sentry MCP Server",
+    description: "Search issues, fetch error stack traces, and inspect telemetry for agent diagnosis.",
+    category: "mcp",
+    tags: ["monitoring", "observability", "sentry", "debugging"],
+    server: {
+      type: "local",
+      command: "npx",
+      args: ["-y", "@sentry/mcp-server@latest"],
+      env: {
+        SENTRY_AUTH_TOKEN: "{env:SENTRY_AUTH_TOKEN}",
+      },
+    },
+    envVars: {
+      SENTRY_AUTH_TOKEN: "Sentry Auth Token with project read scope",
+    },
+    envHints: {
+      SENTRY_AUTH_TOKEN: "Create auth token at https://sentry.io/settings/account/api/auth-tokens/",
+    },
+  },
+  {
+    id: "firecrawl",
+    name: "Firecrawl Web Crawler MCP",
+    description: "Convert websites to clean LLM-ready markdown, crawl documentation, and extract structured data.",
+    category: "mcp",
+    tags: ["scraping", "crawler", "research", "search"],
+    server: {
+      type: "local",
+      command: "npx",
+      args: ["-y", "firecrawl-mcp@latest"],
+      env: {
+        FIRECRAWL_API_KEY: "{env:FIRECRAWL_API_KEY}",
+      },
+    },
+    envVars: {
+      FIRECRAWL_API_KEY: "Firecrawl API Key",
+    },
+    envHints: {
+      FIRECRAWL_API_KEY: "Get your API key at https://www.firecrawl.dev/app/api-keys",
+    },
   },
 ];
 
 // ---------------------------------------------------------------------------
-// Skills (4)
+// Skills (8 total)
 // ---------------------------------------------------------------------------
 
 export const CATALOG_SKILLS: CatalogSkillItem[] = [
@@ -231,10 +307,103 @@ description: Strict contract-first API development using Zod schemas and inferre
 `,
     },
   },
+  {
+    id: "frontend-design-system",
+    name: "Frontend Design System & Aesthetics",
+    description: "Eliminates generic AI-slop UI with cohesive spacing, typography, and contrast rules.",
+    category: "skill",
+    tags: ["design", "ui", "styling", "frontend"],
+    skill: {
+      slug: "frontend-design-system",
+      content: `---
+name: frontend-design-system
+description: Design principles to eradicate generic AI UI and enforce cohesive typography, spacing, and contrast
+---
+
+# Frontend Design System & Anti-Slop Guidelines
+
+## Core Principles
+1. **Calibrated Typography Scale**: Never use arbitrary font sizes. Adhere to a strict geometric scale (12px, 14px, 16px, 20px, 24px, 32px, 48px) with explicit tracking and line-height.
+2. **Intentional Color Tokens**: Avoid washed-out neon gradients and generic grey-on-white defaults. Anchor backgrounds to deep neutrals (e.g. zinc-950) with high-contrast foreground text (minimum 4.5:1 WCAG ratio).
+3. **Cohesive 4px/8px Spatial Rhythm**: All padding, margins, and gaps must follow standard 4px/8px multipliers. Eliminate random spacing.
+4. **Purposeful Micro-Interactions**: Use crisp CSS transitions (150-200ms ease-out) for hover, active, and focus states. Every interactive element must have a visible keyboard focus ring.
+5. **No AI Clichés**: Ban placeholder hero illustrations, floating purple gradient blobs, and unstyled card borders that make interfaces look templated.
+`,
+    },
+  },
+  {
+    id: "stripe-webhook-idempotency",
+    name: "Stripe Webhook Idempotency & Security",
+    description: "Enforces stripe.webhooks.constructEvent signature verification and idempotent DB writes.",
+    category: "skill",
+    tags: ["stripe", "billing", "security", "webhooks"],
+    skill: {
+      slug: "stripe-webhook-idempotency",
+      content: `---
+name: stripe-webhook-idempotency
+description: Secure Stripe webhook handler architecture with signature verification and idempotent state mutations
+---
+
+# Stripe Webhook Idempotency & Verification
+
+## Mandatory Protocol
+1. **Raw Body Verification**: Always pass the unparsed raw request body buffer to \`stripe.webhooks.constructEvent\` with \`process.env.STRIPE_WEBHOOK_SECRET\`. Never verify parsed JSON.
+2. **Idempotency Ledger**: Record every processed \`event.id\` in an \`idempotent_events\` database table with a unique constraint before mutating customer balances or subscriptions.
+3. **Replay Protection**: If \`event.id\` has already been marked processed, immediately return HTTP 200 without re-executing business logic.
+4. **Fast 200 Acknowledgment**: Acknowledge Stripe within 2 seconds. Offload intensive background operations to asynchronous queues.
+`,
+    },
+  },
+  {
+    id: "auth-rbac-guard",
+    name: "Server-Side Auth & RBAC Guard",
+    description: "Enforces server-side session checks on every route/action to prevent IDOR bugs.",
+    category: "skill",
+    tags: ["auth", "security", "rbac", "backend"],
+    skill: {
+      slug: "auth-rbac-guard",
+      content: `---
+name: auth-rbac-guard
+description: Defense-in-depth server-side session validation and Role-Based Access Control
+---
+
+# Server-Side Auth & RBAC Guard
+
+## Defense-in-Depth Guardrails
+1. **Zero Client Trust**: Never trust client-provided \`userId\`, \`orgId\`, or \`role\` fields in request parameters or bodies. Always derive identity from the verified server-side session.
+2. **Mandatory Action Gates**: Every Next.js Server Action or API route must invoke \`await verifySession()\` at the first line of execution before any data access.
+3. **Explicit Role Checks**: Enforce granular role checks (\`admin\`, \`member\`, \`viewer\`) for mutating actions. Reject unauthorized requests with HTTP 403 Forbidden.
+4. **Tenant Isolation**: Scope all database queries by the verified tenant/workspace ID to prevent Insecure Direct Object Reference (IDOR) data leaks.
+`,
+    },
+  },
+  {
+    id: "structured-observability",
+    name: "Structured Observability & Error Boundaries",
+    description: "Adds /api/health endpoint, structured JSON logging, and scrubbed error boundaries.",
+    category: "skill",
+    tags: ["observability", "sentry", "monitoring", "logging"],
+    skill: {
+      slug: "structured-observability",
+      content: `---
+name: structured-observability
+description: Production observability patterns featuring health endpoints, JSON logging, and scrubbed boundaries
+---
+
+# Structured Observability & Error Boundaries
+
+## Standards
+1. **Deterministic /api/health**: Expose an unauthenticated health check endpoint verifying database connectivity, cache response, and dependency latency. Return 200 OK with uptime timestamp.
+2. **Structured JSON Logs**: Format all server logs as JSON with standard fields (\`timestamp\`, \`level\`, \`service\`, \`traceId\`, \`message\`).
+3. **PII & Secret Scrubbing**: Redact authorization headers, passwords, credit cards, and personal identifiers before dispatching telemetry to Sentry or stdout.
+4. **React Error Boundaries**: Wrap every major layout segment in an Error Boundary with user-friendly retry buttons rather than letting unhandled crashes produce white screens.
+`,
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
-// Rules (3)
+// Rules (4 total)
 // ---------------------------------------------------------------------------
 
 export const CATALOG_RULES: CatalogRuleItem[] = [
@@ -299,42 +468,153 @@ Every API error response must conform to the unified error schema:
       globs: ["**/api/**"],
     },
   },
+  {
+    id: "no-idors-or-unvalidated-inputs",
+    name: "Prevent IDORs & Unvalidated Inputs",
+    description: "Mandates server-side authorization checks and Zod schema validation for all parameters.",
+    category: "rule",
+    tags: ["security", "idor", "auth", "validation"],
+    rule: {
+      slug: "no-idors-or-unvalidated-inputs",
+      content: `# Prevent IDORs & Unvalidated Inputs Policy
+
+- Every public API endpoint and Server Action must validate its payload against a strict Zod schema before processing.
+- NEVER query the database with a user-supplied ID without verifying that the authenticated user owns or has access to that record.
+- Do not expose internal sequential database IDs; prefer UUIDv4 or prefixed nanoids (e.g. \`usr_123\`, \`org_456\`).
+- Test authorization boundaries: verify that user A cannot view, edit, or delete user B's resources even with knowledge of the resource ID.
+`,
+      globs: ["**/api/**", "**/actions/**", "**/server/**"],
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
-// Starter Presets (3)
+// Starter Presets (4 total) + Kickstarter Prompts
 // ---------------------------------------------------------------------------
 
 export const STARTER_PRESETS: Preset[] = [
   {
+    id: "ai-saas-starter",
+    name: "AI SaaS Starter (Auth + Billing + DB)",
+    description: "Turn-key AI SaaS stack with Supabase auth/DB, Stripe billing webhooks, Context7 docs, and strict RBAC guards.",
+    slug: "ai-saas-starter",
+    version: "1.0.0",
+    mcps: ["context7", "supabase", "stripe"],
+    skills: ["frontend-design-system", "auth-rbac-guard", "stripe-webhook-idempotency", "strict-zod-api"],
+    rules: ["typescript-strict", "no-secret-leaks", "no-idors-or-unvalidated-inputs"],
+    prompts: [
+      {
+        title: "SaaS Data Model & Stripe Pricing Plan",
+        stage: "plan",
+        prompt: "Analyze required SaaS subscription tiers (free, pro, enterprise), map database tables in Supabase with RLS policies, and design idempotent Stripe webhook endpoints before generating code.",
+      },
+      {
+        title: "Scaffold Auth, Billing & Server Actions",
+        stage: "build",
+        prompt: "Implement Supabase auth session gates, Stripe checkout redirection, and webhook signature verification with Zod validation. Keep components strictly typed with zero any.",
+      },
+      {
+        title: "Security, IDOR & Webhook Audit",
+        stage: "audit",
+        prompt: "Audit the codebase for potential IDOR vulnerabilities, verify that all webhook events check idempotency, and run full linter checks to ensure 100/100 production readiness.",
+      },
+    ],
+    envHints: {
+      SUPABASE_ACCESS_TOKEN: "Get token at https://supabase.com/dashboard/account/tokens",
+      STRIPE_SECRET_KEY: "Get your API key at https://dashboard.stripe.com/apikeys",
+    },
+  },
+  {
     id: "fullstack-saas",
     name: "Full-Stack Next.js + Supabase SaaS",
     description: "Production ready web app stack with App Router, Supabase platform, context search, and RLS security.",
-    slug: "fullstack-saas-starter",
+    slug: "nextjs-supabase-saas",
     version: "1.0.0",
     mcps: ["context7", "supabase", "github"],
     skills: ["nextjs-app-router", "supabase-rls-security", "strict-zod-api"],
-    rules: ["typescript-strict", "no-secret-leaks"],
+    rules: ["typescript-strict", "no-secret-leaks", "no-idors-or-unvalidated-inputs"],
+    prompts: [
+      {
+        title: "App Router & Entity Relationship Plan",
+        stage: "plan",
+        prompt: "Define the Next.js App Router route hierarchy, Server Component data fetching boundaries, and Supabase RLS policies before writing code.",
+      },
+      {
+        title: "Implement Server Components & Actions",
+        stage: "build",
+        prompt: "Scaffold App Router pages with collocated data fetching, streaming loading states, and Zod-validated Server Actions.",
+      },
+      {
+        title: "RLS Leak & Type Safety Audit",
+        stage: "audit",
+        prompt: "Verify that every Supabase table has active RLS policies with auth.uid() checks and confirm zero type errors across strict TypeScript mode.",
+      },
+    ],
+    envHints: {
+      SUPABASE_ACCESS_TOKEN: "Get token at https://supabase.com/dashboard/account/tokens",
+      GITHUB_PERSONAL_ACCESS_TOKEN: "Create personal access token at https://github.com/settings/tokens",
+    },
   },
   {
     id: "agentic-e2e",
-    name: "Agentic E2E Testing Rig",
-    description: "Autonomous browser automation workbench powered by Playwright MCP and comprehensive QA workflows.",
+    name: "Agentic E2E & Observability Rig",
+    description: "Autonomous browser automation workbench powered by Playwright MCP, Sentry monitoring, and comprehensive QA workflows.",
     slug: "agentic-e2e-rig",
     version: "1.0.0",
-    mcps: ["playwright", "github"],
-    skills: ["playwright-e2e-verify", "nextjs-app-router"],
+    mcps: ["playwright", "sentry", "github"],
+    skills: ["playwright-e2e-verify", "structured-observability"],
     rules: ["typescript-strict", "no-secret-leaks"],
+    prompts: [
+      {
+        title: "Test Matrix & Failure Scenarios Plan",
+        stage: "plan",
+        prompt: "Enumerate critical user journeys (signup, checkout, edge cases) and map Sentry error tracking boundaries with scrubbed PII.",
+      },
+      {
+        title: "Construct Flaky-Free Playwright Tests",
+        stage: "build",
+        prompt: "Implement isolated Playwright tests using role-based locators and auto-waiting assertions. Connect Sentry error capture in api/health.",
+      },
+      {
+        title: "Trace Verification & Test Suite Run",
+        stage: "audit",
+        prompt: "Run the full Playwright suite headlessly, inspect browser failure traces, and confirm all Sentry logs scrub sensitive tokens.",
+      },
+    ],
+    envHints: {
+      SENTRY_AUTH_TOKEN: "Create auth token at https://sentry.io/settings/account/api/auth-tokens/",
+      GITHUB_PERSONAL_ACCESS_TOKEN: "Create personal access token at https://github.com/settings/tokens",
+    },
   },
   {
-    id: "minimal-api",
-    name: "Minimal TypeScript API",
-    description: "Lean, ultra-strict backend service stack with Postgres MCP and deterministic error handling.",
-    slug: "minimal-ts-api",
+    id: "landing-research",
+    name: "Landing Page & Research Kit",
+    description: "High-conversion landing page and competitive research toolkit with Firecrawl scraping, Context7 docs, and design tokens.",
+    slug: "landing-page-research-kit",
     version: "1.0.0",
-    mcps: ["postgres", "context7"],
-    skills: ["strict-zod-api"],
-    rules: ["typescript-strict", "no-secret-leaks", "api-error-envelope"],
+    mcps: ["context7", "firecrawl"],
+    skills: ["frontend-design-system", "strict-zod-api"],
+    rules: ["typescript-strict", "no-secret-leaks"],
+    prompts: [
+      {
+        title: "Competitive Research & Layout Brief",
+        stage: "plan",
+        prompt: "Use Firecrawl to research competitor positioning, extract design tokens, and draft a high-converting layout hierarchy with clear value props.",
+      },
+      {
+        title: "Craft Anti-Generic Responsive UI",
+        stage: "build",
+        prompt: "Build the landing page with custom typography scales, 4px/8px rhythm, high-contrast dark theme, and micro-interactions.",
+      },
+      {
+        title: "Lighthouse, Contrast & WCAG Audit",
+        stage: "audit",
+        prompt: "Audit typography contrast, responsive mobile breakpoints, and verify all form inputs parse cleanly with Zod schemas.",
+      },
+    ],
+    envHints: {
+      FIRECRAWL_API_KEY: "Get your API key at https://www.firecrawl.dev/app/api-keys",
+    },
   },
 ];
 
@@ -347,16 +627,22 @@ export function buildManifestFromSelection(options: {
   selectedMcps: string[];
   selectedSkills: string[];
   selectedRules: string[];
+  prompts?: ManifestPrompt[];
+  envHints?: Record<string, string>;
   injectUnsafeSimulation?: boolean;
 }): Manifest {
   const mcps: Record<string, McpServer> = {};
   const env: Record<string, string> = {};
+  const envHints: Record<string, string> = { ...(options.envHints ?? {}) };
 
   for (const mcpId of options.selectedMcps) {
     const item = CATALOG_MCPS.find((m) => m.id === mcpId);
     if (item !== undefined) {
       mcps[item.id] = item.server;
       Object.assign(env, item.envVars);
+      if (item.envHints) {
+        Object.assign(envHints, item.envHints);
+      }
     }
   }
 
@@ -402,5 +688,7 @@ export function buildManifestFromSelection(options: {
     skills,
     rules,
     env,
+    prompts: options.prompts ?? [],
+    envHints,
   });
 }

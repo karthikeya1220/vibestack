@@ -7,9 +7,10 @@ describe("Registry Store", () => {
     expect(stacks.length).toBeGreaterThanOrEqual(3);
 
     const slugs = stacks.map((s) => s.slug);
+    expect(slugs).toContain("ai-saas-starter");
     expect(slugs).toContain("nextjs-supabase-saas");
     expect(slugs).toContain("agentic-e2e-rig");
-    expect(slugs).toContain("minimal-ts-api");
+    expect(slugs).toContain("landing-page-research-kit");
 
     const saas = await registryStore.get("nextjs-supabase-saas");
     expect(saas).not.toBeNull();

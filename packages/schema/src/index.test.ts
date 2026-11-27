@@ -48,7 +48,7 @@ describe("ManifestSchema", () => {
     expect(parsed.env["DATABASE_URL"]).toBe("Postgres connection string");
   });
 
-  it("defaults skills, rules, and env when omitted", () => {
+  it("defaults skills, rules, env, prompts, and envHints when omitted", () => {
     const parsed = ManifestSchema.parse({
       name: "Minimal",
       slug: "minimal",
@@ -59,6 +59,25 @@ describe("ManifestSchema", () => {
     expect(parsed.skills).toEqual([]);
     expect(parsed.rules).toEqual([]);
     expect(parsed.env).toEqual({});
+    expect(parsed.prompts).toEqual([]);
+    expect(parsed.envHints).toEqual({});
+  });
+
+  it("parses valid prompts and envHints", () => {
+    const parsed = ManifestSchema.parse({
+      ...valid,
+      prompts: [
+        { title: "Plan feature", stage: "plan", prompt: "Plan step by step." },
+        { title: "Build feature", stage: "build", prompt: "Implement code." },
+        { title: "Audit code", stage: "audit", prompt: "Audit security." },
+      ],
+      envHints: {
+        DATABASE_URL: "Configure in Supabase dashboard",
+      },
+    });
+    expect(parsed.prompts).toHaveLength(3);
+    expect(parsed.prompts[0]?.stage).toBe("plan");
+    expect(parsed.envHints["DATABASE_URL"]).toBe("Configure in Supabase dashboard");
   });
 
   it("rejects bad slug, version, mcps, and empty skill content", () => {

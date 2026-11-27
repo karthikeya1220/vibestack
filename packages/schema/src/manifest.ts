@@ -14,6 +14,7 @@ export const vibeManifestSchema = z.object({
   version: z.string().min(1).default("0.1.0"),
   environments: z.array(environmentIdSchema).min(1).default(["opencode"]),
   mcpServers: mcpServersSchema.default({}),
+  envHints: z.record(z.string().min(1), z.string()).optional(),
 });
 export type VibeManifest = z.infer<typeof vibeManifestSchema>;
 

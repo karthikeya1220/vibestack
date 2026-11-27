@@ -336,3 +336,136 @@ describe("vibe add --strict", () => {
     ).rejects.toThrow(/remote manifests must use https:\/\/.*insecure http:\/\/ is only allowed for localhost and 127\.0\.0\.1/);
   });
 });
+
+describe("vibe doctor", () => {
+  it("passes when all required env vars are set and MCP binaries exist on PATH", async () => {
+    const root = await tmpDir("vibestack-doctor-pass-");
+    await writeFile(path.join(root, ".env.example"), "DATABASE_URL=\nAPI_KEY=\n");
+    await writeFile(
+      path.join(root, ".env"),
+      "DATABASE_URL=postgresql://user:secretpass@localhost:5432/db\nAPI_KEY=my-super-secret-key-1234\n",
+    );
+    await writeFile(
+      path.join(root, "vibestack.json"),
+      JSON.stringify({
+        name: "test-doctor",
+        version: "0.1.0",
+        environments: ["opencode"],
+        mcpServers: {
+          testServer: {
+            type: "local",
+            command: "node",
+            args: ["--version"],
+          },
+        },
+      }),
+    );
+
+    await runCli(["doctor", "--root", root]);
+
+    const out = output();
+    expect(out).toContain("vibe doctor");
+    expect(out).toContain("DATABASE_URL: SET");
+    expect(out).toContain("API_KEY: SET");
+    // Ensure secrets are NEVER logged in output
+    expect(out).not.toContain("secretpass");
+    expect(out).not.toContain("my-super-secret-key-1234");
+    expect(out).toContain("testServer: OK");
+    expect(out).toContain("All checks passed");
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it("checks .env.local and treats set keys as valid", async () => {
+    const root = await tmpDir("vibestack-doctor-envlocal-");
+    await writeFile(path.join(root, ".env.example"), "SECRET_TOKEN=\n");
+    await writeFile(path.join(root, ".env.local"), 'SECRET_TOKEN="very-secret-token"\n');
+
+    await runCli(["doctor", "--root", root]);
+
+    const out = output();
+    expect(out).toContain("SECRET_TOKEN: SET");
+    expect(out).not.toContain("very-secret-token");
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it("fails and exits 1 when required env vars are missing, printing hints and fix instructions", async () => {
+    const root = await tmpDir("vibestack-doctor-missing-env-");
+    await writeFile(
+      path.join(root, ".env.example"),
+      "STRIPE_SECRET_KEY=\nUNKNOWN_CUSTOM_KEY=\n",
+    );
+    await writeFile(
+      path.join(root, "vibestack.json"),
+      JSON.stringify({
+        name: "test-doctor",
+        version: "0.1.0",
+        environments: ["opencode"],
+        mcpServers: {},
+        envHints: {
+          UNKNOWN_CUSTOM_KEY: "Custom hint for unknown key",
+        },
+      }),
+    );
+
+    await runCli(["doctor", "--root", root]);
+
+    const out = output();
+    expect(out).toContain("STRIPE_SECRET_KEY: MISSING");
+    expect(out).toContain("Fix: Set STRIPE_SECRET_KEY in .env or .env.local");
+    expect(out).toContain("Hint: Get your API key at https://dashboard.stripe.com/apikeys");
+    expect(out).toContain("UNKNOWN_CUSTOM_KEY: MISSING");
+    expect(out).toContain("Hint: Custom hint for unknown key");
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("fails and exits 1 when local MCP binary is not found on PATH", async () => {
+    const root = await tmpDir("vibestack-doctor-missing-binary-");
+    await writeFile(
+      path.join(root, "vibestack.json"),
+      JSON.stringify({
+        name: "test-doctor",
+        version: "0.1.0",
+        environments: ["opencode"],
+        mcpServers: {
+          brokenServer: {
+            type: "local",
+            command: "nonexistent-binary-cli-xyz",
+            args: [],
+          },
+        },
+      }),
+    );
+
+    await runCli(["doctor", "--root", root]);
+
+    const out = output();
+    expect(out).toContain("brokenServer: MISSING");
+    expect(out).toContain('command "nonexistent-binary-cli-xyz" not found on PATH');
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("fails when remote MCP server uses insecure http:// on public hostname", async () => {
+    const root = await tmpDir("vibestack-doctor-insecure-remote-");
+    await writeFile(
+      path.join(root, "vibestack.json"),
+      JSON.stringify({
+        name: "test-doctor",
+        version: "0.1.0",
+        environments: ["opencode"],
+        mcpServers: {
+          insecureRemote: {
+            type: "remote",
+            url: "http://public-api.remote.com/mcp",
+          },
+        },
+      }),
+    );
+
+    await runCli(["doctor", "--root", root]);
+
+    const out = output();
+    expect(out).toContain("insecureRemote: INVALID");
+    expect(out).toContain("insecure remote URL");
+    expect(process.exitCode).toBe(1);
+  });
+});

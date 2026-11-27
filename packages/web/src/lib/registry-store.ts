@@ -27,6 +27,8 @@ function initializeSeeds(): void {
       selectedMcps: preset.mcps,
       selectedSkills: preset.skills,
       selectedRules: preset.rules,
+      prompts: preset.prompts,
+      envHints: preset.envHints,
     });
     const report = lintManifest(manifest);
     const now = new Date().toISOString();

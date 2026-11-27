@@ -1,5 +1,6 @@
 import {
   lintReportSchema,
+  type ContextBudget,
   type LintFinding,
   type LintReport,
   type Manifest,
@@ -73,6 +74,8 @@ function secretFinding(path: string, kind: string): LintFinding {
     severity: "error",
     path,
     message: `hardcoded credential matching "${kind}" — reference it via \${VAR} or {env:VAR} instead`,
+    plainEnglish:
+      "API keys or tokens committed in configs can be exposed in git or public bundles. Always store credentials in environment variables.",
     penalty: PENALTY.secret,
   };
 }
@@ -136,6 +139,8 @@ function shellFinding(path: string, label: string): LintFinding {
     severity: "error",
     path,
     message: `dangerous command "${label}" — remove or guard it before shipping`,
+    plainEnglish:
+      "Destructive shell commands can wipe data or bypass safety checks without confirmation. AI agents should never run unverified destructive scripts.",
     penalty: PENALTY.shell,
   };
 }
@@ -171,6 +176,8 @@ function checkRemoteTransport(manifest: Manifest): LintFinding[] {
         severity: "error",
         path: `mcps.${name}.url`,
         message: "remote MCP server uses plain http:// — switch to https:// (localhost and 127.0.0.1 are allowed)",
+        plainEnglish:
+          "Plain HTTP sends authentication headers and tool payloads in unencrypted text across the network. Remote MCPs must use secure HTTPS.",
         penalty: PENALTY.transport,
       });
     }
@@ -219,6 +226,8 @@ function checkNpxPinning(manifest: Manifest): LintFinding[] {
         severity: "warning",
         path: `mcps.${name}.command`,
         message: issues.join("; "),
+        plainEnglish:
+          "Unpinned npx packages can pull unexpected breaking updates tomorrow, and omitting the '-y' flag can freeze headless AI agents waiting for user input.",
         penalty: PENALTY.npx,
       });
     }
@@ -254,6 +263,8 @@ function checkEnvDocs(manifest: Manifest): LintFinding[] {
           severity: "warning",
           path: `mcps.${name}.${target.path}`,
           message: `environment variable "${variable}" is referenced but not declared in manifest.env`,
+          plainEnglish:
+            "When an MCP server references an environment variable that isn't declared in manifest.env, teammates and automated agents won't know they need to supply it in .env.",
           penalty: PENALTY.envDocs,
         });
       }
@@ -278,7 +289,40 @@ function checkNonEmpty(manifest: Manifest): LintFinding[] {
       severity: "warning",
       path: "(root)",
       message: "bundle defines no mcps, skills, or rules",
+      plainEnglish: "An empty stack provides no tools, skills, or rules to assist AI coding agents.",
       penalty: PENALTY.empty,
+    },
+  ];
+}
+
+// ---------------------------------------------------------------------------
+// Context Budget & Rule 7: context-budget-overload
+// ---------------------------------------------------------------------------
+
+function computeContextBudget(manifest: Manifest): ContextBudget {
+  const mcpCount = Object.keys(manifest.mcps).length;
+  const estimatedTokens = mcpCount * 2500;
+  let status: ContextBudget["status"] = "optimal";
+  if (mcpCount >= 7) {
+    status = "overloaded";
+  } else if (mcpCount >= 5) {
+    status = "heavy";
+  }
+  return { mcpCount, status, estimatedTokens };
+}
+
+function checkContextBudget(manifest: Manifest): LintFinding[] {
+  const mcpCount = Object.keys(manifest.mcps).length;
+  if (mcpCount < 7) return [];
+  return [
+    {
+      ruleId: "context-budget-overload",
+      severity: "info",
+      path: "mcps",
+      message: `stack declares ${mcpCount} MCP servers (~${(mcpCount * 2500).toLocaleString()} tokens), which exceeds recommended budget; prefer SKILL.md files over excess MCPs`,
+      plainEnglish:
+        "Every active MCP server loads its tool definitions and schemas into the AI's context window on every turn. With 7 or more servers, substantial memory is consumed before reading your code. Prefer lightweight SKILL.md files for instructions instead.",
+      penalty: 0,
     },
   ];
 }
@@ -305,6 +349,7 @@ function gradeFor(score: number): LintReport["grade"] {
  * Findings are emitted in fixed rule order, so reports are deterministic.
  */
 export function lintManifest(manifest: Manifest): LintReport {
+  const contextBudget = computeContextBudget(manifest);
   const findings: LintFinding[] = [
     ...checkSecrets(manifest),
     ...checkDestructiveShell(manifest),
@@ -312,6 +357,7 @@ export function lintManifest(manifest: Manifest): LintReport {
     ...checkNpxPinning(manifest),
     ...checkEnvDocs(manifest),
     ...checkNonEmpty(manifest),
+    ...checkContextBudget(manifest),
   ];
 
   const penalty = findings.reduce((sum, finding) => sum + finding.penalty, 0);
@@ -323,5 +369,6 @@ export function lintManifest(manifest: Manifest): LintReport {
     grade: gradeFor(score),
     passed,
     findings,
+    contextBudget,
   });
 }

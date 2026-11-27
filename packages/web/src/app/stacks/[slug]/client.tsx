@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
+import type { ManifestPrompt } from "@vibestack/schema";
 import type { StoredStack } from "@/lib/registry-store";
 
 export function StackDetailClient({ stack }: { stack: StoredStack }) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [explainLikeNew, setExplainLikeNew] = useState(false);
 
   const manifest = stack.manifest;
   const report = stack.report;
@@ -47,6 +49,68 @@ export function StackDetailClient({ stack }: { stack: StoredStack }) {
       case "F":
       default:
         return "bg-rose-500/10 text-rose-400 border-rose-500/30";
+    }
+  };
+
+  const contextBudget = report.contextBudget ?? {
+    mcpCount: mcpEntries.length,
+    status: mcpEntries.length >= 7 ? "overloaded" : mcpEntries.length >= 5 ? "heavy" : "optimal",
+    estimatedTokens: mcpEntries.length * 2500,
+  };
+
+  const budgetStyles = (status: string) => {
+    switch (status) {
+      case "optimal":
+        return {
+          pill: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
+          bar: "bg-emerald-500",
+          label: "Optimal",
+        };
+      case "heavy":
+        return {
+          pill: "bg-amber-500/10 text-amber-400 border-amber-500/30",
+          bar: "bg-amber-500",
+          label: "Heavy",
+        };
+      case "overloaded":
+      default:
+        return {
+          pill: "bg-rose-500/10 text-rose-400 border-rose-500/30",
+          bar: "bg-rose-500",
+          label: "Overloaded",
+        };
+    }
+  };
+
+  const defaultPrompts: ManifestPrompt[] = [
+    {
+      title: "Architecture & Data Model Plan",
+      stage: "plan",
+      prompt: `Analyze the ${manifest.name} stack requirements. Map core entities, external integrations, and security boundaries before writing code.`,
+    },
+    {
+      title: "Incremental Scaffold & Verification",
+      stage: "build",
+      prompt: `Scaffold the application components incrementally using strict TypeScript. Run verification checks after each module.`,
+    },
+    {
+      title: "Security & Boundary Audit",
+      stage: "audit",
+      prompt: `Audit the implementation for hardcoded secrets, unhandled errors, IDOR vulnerabilities, and verify all environment variables are documented.`,
+    },
+  ];
+
+  const promptsToDisplay = manifest.prompts && manifest.prompts.length > 0 ? manifest.prompts : defaultPrompts;
+
+  const stageBadgeStyle = (stage: string) => {
+    switch (stage) {
+      case "plan":
+        return "bg-blue-500/20 text-blue-300 border-blue-500/30";
+      case "build":
+        return "bg-emerald-500/20 text-emerald-300 border-emerald-500/30";
+      case "audit":
+      default:
+        return "bg-amber-500/20 text-amber-300 border-amber-500/30";
     }
   };
 
@@ -125,9 +189,35 @@ export function StackDetailClient({ stack }: { stack: StoredStack }) {
             </div>
           </div>
 
-          <div className="text-xs text-zinc-400 font-mono flex items-center justify-between">
+          {/* Context Footprint Meter */}
+          <div className="p-3 rounded-xl bg-zinc-950/80 border border-zinc-800/80 space-y-2">
+            <div className="flex items-center justify-between text-xs font-mono">
+              <span className="text-zinc-400">Context Footprint</span>
+              <span
+                className={`text-[10px] uppercase px-2 py-0.5 rounded border font-semibold ${
+                  budgetStyles(contextBudget.status).pill
+                }`}
+              >
+                {budgetStyles(contextBudget.status).label}
+              </span>
+            </div>
+            <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
+              <div
+                className={`h-full transition-all duration-300 ${budgetStyles(contextBudget.status).bar}`}
+                style={{
+                  width: `${Math.min(100, Math.max(15, (contextBudget.mcpCount / 8) * 100))}%`,
+                }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-zinc-400 font-mono">
+              <span>~{contextBudget.estimatedTokens.toLocaleString()} tokens</span>
+              <span>{contextBudget.mcpCount} MCPs active</span>
+            </div>
+          </div>
+
+          <div className="text-xs text-zinc-400 font-mono flex items-center justify-between pt-1">
             <span>Deterministic Rules</span>
-            <span className="text-emerald-400">6 Verified</span>
+            <span className="text-emerald-400">7 Verified</span>
           </div>
         </div>
 
@@ -165,31 +255,114 @@ export function StackDetailClient({ stack }: { stack: StoredStack }) {
         </div>
       </div>
 
-      {/* Itemized Audit Findings (if any) */}
+      {/* First 3 Prompts to Run Card */}
+      <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-b from-zinc-900 to-zinc-950 border border-zinc-800 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-base">🚀</span>
+              <h2 className="text-sm sm:text-base font-bold text-white tracking-tight">
+                First 3 Prompts to Run (Kickstarters)
+              </h2>
+              <span className="text-[10px] font-mono uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded">
+                Plan → Build → Audit
+              </span>
+            </div>
+            <p className="text-xs text-zinc-400 mt-1">
+              Paste these prompts sequentially into your AI agent (OpenCode, Antigravity, or Cursor) right after running <code className="text-emerald-400">vibe add</code>.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+          {promptsToDisplay.map((p, idx) => (
+            <div
+              key={idx}
+              className="p-4 rounded-xl bg-zinc-950/80 border border-zinc-800 flex flex-col justify-between gap-3 hover:border-zinc-700 transition"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span
+                    className={`text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${stageBadgeStyle(
+                      p.stage,
+                    )}`}
+                  >
+                    Step {idx + 1}: {p.stage}
+                  </span>
+                  <span className="text-[10px] text-zinc-500 font-mono">#{p.stage}</span>
+                </div>
+                <h3 className="text-xs font-bold text-zinc-200">{p.title}</h3>
+                <p className="text-xs text-zinc-400 leading-relaxed font-sans bg-zinc-900/60 p-2.5 rounded-lg border border-zinc-800/80">
+                  {p.prompt}
+                </p>
+              </div>
+
+              <button
+                onClick={() => copyToClipboard(p.prompt, `prompt-${idx}`)}
+                className="w-full py-1.5 px-3 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-700/80 text-xs font-mono transition flex items-center justify-center gap-1.5"
+              >
+                <span>{copiedKey === `prompt-${idx}` ? "✔" : "📋"}</span>
+                <span>{copiedKey === `prompt-${idx}` ? "Copied Prompt!" : "Copy Prompt"}</span>
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Itemized Audit Findings (if any) with Explain Like I'm New Toggle */}
       {report.findings.length > 0 && (
         <div className="p-5 rounded-2xl bg-zinc-900/80 border border-zinc-800 space-y-3">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-300 font-mono">
-            Audit Findings ({report.findings.length})
-          </h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-300 font-mono">
+              Audit Findings ({report.findings.length})
+            </h2>
+            <button
+              onClick={() => setExplainLikeNew(!explainLikeNew)}
+              className={`text-xs px-2.5 py-1 rounded-lg border font-mono transition flex items-center gap-1.5 ${
+                explainLikeNew
+                  ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                  : "bg-zinc-800 text-zinc-400 border-zinc-700 hover:text-zinc-200"
+              }`}
+            >
+              <span>💡</span> Explain Like I&apos;m New: {explainLikeNew ? "ON" : "OFF"}
+            </button>
+          </div>
           <div className="space-y-2">
             {report.findings.map((f, idx) => (
               <div
                 key={idx}
-                className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 text-xs flex flex-col gap-1 font-mono"
+                className="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs flex flex-col gap-1.5 font-mono"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 font-semibold uppercase">
+                    <span
+                      className={`text-[10px] px-1.5 py-0.5 rounded font-semibold uppercase ${
+                        f.severity === "error"
+                          ? "bg-rose-500/10 text-rose-400 border border-rose-500/20"
+                          : f.severity === "warning"
+                            ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                            : "bg-blue-500/10 text-blue-400 border border-blue-500/20"
+                      }`}
+                    >
                       {f.severity}
                     </span>
                     <span className="text-zinc-200 font-bold">{f.ruleId}</span>
                   </div>
-                  <span className="text-rose-400">-{f.penalty} pts</span>
+                  <span className="text-zinc-400">
+                    {f.penalty > 0 ? `-${f.penalty} pts` : "info"}
+                  </span>
                 </div>
                 <div className="text-zinc-400 text-[11px]">
                   path: <span className="text-zinc-200">{f.path}</span>
                 </div>
-                <div className="text-zinc-300 font-sans text-xs">{f.message}</div>
+                {explainLikeNew && f.plainEnglish ? (
+                  <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-200 font-sans text-xs leading-relaxed">
+                    <span className="font-semibold block mb-0.5">Why this matters:</span>
+                    {f.plainEnglish}
+                  </div>
+                ) : (
+                  <div className="text-zinc-300 font-sans text-xs">{f.message}</div>
+                )}
               </div>
             ))}
           </div>
