@@ -36,8 +36,8 @@ const HELP = `vibe - VibeStack agent environment installer
 
 Usage:
   vibe init [--root <dir>]                          Detect environments and create vibestack.json if missing
-  vibe add <manifest-file> [--root <dir>] [--env <id>] [--strict]  Install a stack bundle (MCPs, skills, rules, .env.example)
-  vibe lint <manifest-file>                         Score a bundle 0-100 for production readiness (exits 1 when it fails)
+  vibe add <file-or-url> [--root <dir>] [--env <id>] [--strict]  Install a stack bundle (MCPs, skills, rules, .env.example)
+  vibe lint <file-or-url>                           Score a bundle 0-100 for production readiness (exits 1 when it fails)
   vibe install [--root <dir>] [--env <id>]          Sync shared config into agent environments
   vibe status  [--root <dir>] [--env <id>]          Report sync state (exits 1 when out of sync)
   vibe --version                                    Print the CLI version

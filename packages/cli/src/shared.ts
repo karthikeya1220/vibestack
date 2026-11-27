@@ -67,26 +67,61 @@ export async function readCliVersion(): Promise<string> {
   return "unknown";
 }
 
-/** Loads and validates a stack bundle manifest file against `ManifestSchema`. */
-export async function loadBundle(manifestFile: string): Promise<Manifest> {
-  const resolved = path.resolve(manifestFile);
-  const raw = await readTextIfExists(resolved);
-  if (raw === null) {
-    throw new CliError(`manifest file not found: ${manifestFile}`);
+/** Loads and validates a stack bundle manifest file or remote URL against `ManifestSchema`. */
+export async function loadBundle(manifestSource: string): Promise<Manifest> {
+  let raw: string | null = null;
+  const isUrl = manifestSource.startsWith("http://") || manifestSource.startsWith("https://");
+
+  if (isUrl) {
+    let url: URL;
+    try {
+      url = new URL(manifestSource);
+    } catch {
+      throw new CliError(`invalid manifest URL: ${manifestSource}`);
+    }
+
+    const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+    if (url.protocol === "http:" && !isLocal) {
+      throw new CliError(
+        `remote manifests must use https:// — insecure http:// is only allowed for localhost and 127.0.0.1`,
+      );
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(manifestSource);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new CliError(`failed to fetch manifest from ${manifestSource}: ${message}`);
+    }
+
+    if (!response.ok) {
+      throw new CliError(
+        `failed to fetch manifest from ${manifestSource}: HTTP ${response.status} ${response.statusText}`,
+      );
+    }
+
+    raw = await response.text();
+  } else {
+    const resolved = path.resolve(manifestSource);
+    raw = await readTextIfExists(resolved);
+    if (raw === null) {
+      throw new CliError(`manifest file not found: ${manifestSource}`);
+    }
   }
 
   let json: unknown;
   try {
     json = JSON.parse(raw);
   } catch {
-    throw new CliError(`${manifestFile} is not valid JSON`);
+    throw new CliError(`${manifestSource} is not valid JSON`);
   }
 
   const parsed = ManifestSchema.safeParse(json);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const where = issue?.path.length ? issue.path.join(".") : "(root)";
-    throw new CliError(`${manifestFile}: ${where}: ${issue?.message ?? "invalid value"}`);
+    throw new CliError(`${manifestSource}: ${where}: ${issue?.message ?? "invalid value"}`);
   }
   return parsed.data;
 }

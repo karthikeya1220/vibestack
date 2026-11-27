@@ -1,4 +1,5 @@
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -285,5 +286,53 @@ describe("vibe add --strict", () => {
 
     expect(output()).not.toContain("Adding bundle");
     expect(await readdir(root)).toEqual(["bundle.json"]);
+  });
+
+  it("fetches and installs from a remote manifest URL on localhost/127.0.0.1", async () => {
+    const root = await tmpDir("vibestack-remote-url-");
+    const server = http.createServer((req, res) => {
+      if (req.url === "/stack.json") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(bundle));
+      } else {
+        res.writeHead(404);
+        res.end("Not Found");
+      }
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+    const address = server.address();
+    const port = typeof address === "object" && address !== null ? address.port : 0;
+
+    try {
+      await runCli([
+        "add",
+        `http://127.0.0.1:${port}/stack.json`,
+        "--root",
+        root,
+        "--env",
+        "antigravity",
+        "--strict",
+      ]);
+
+      expect(output()).toContain("Strict lint passed: score 100/100, grade A");
+      expect(
+        await readFile(path.join(root, ".agents/skills/ship-it/SKILL.md"), "utf8"),
+      ).toBe(bundle.skills[0]?.content);
+
+      // Verify HTTP 404 is rejected cleanly
+      await expect(
+        runCli(["add", `http://127.0.0.1:${port}/missing.json`, "--root", root]),
+      ).rejects.toThrow(/HTTP 404/);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it("rejects plain remote http:// URLs for security", async () => {
+    const root = await tmpDir("vibestack-remote-reject-");
+    await expect(
+      runCli(["add", "http://insecure-cdn.example.com/stack.json", "--root", root]),
+    ).rejects.toThrow(/remote manifests must use https:\/\/.*insecure http:\/\/ is only allowed for localhost and 127\.0\.0\.1/);
   });
 });

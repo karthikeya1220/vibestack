@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { lintManifest } from "@vibestack/linter";
 import type { LintFinding, LintReport } from "@vibestack/schema";
 import {
@@ -12,8 +13,11 @@ import {
   type CatalogItem,
   type Preset,
 } from "@/data/catalog";
+import type { ImportGitHubResult } from "@/lib/github-importer";
 
 export default function StackComposerPage() {
+  const router = useRouter();
+
   // Preset defaults (default to Full-Stack SaaS)
   const defaultPreset = STARTER_PRESETS[0]!;
   const [name, setName] = useState(defaultPreset.name);
@@ -29,6 +33,17 @@ export default function StackComposerPage() {
   const [inspectItem, setInspectItem] = useState<CatalogItem | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"all" | "mcps" | "skills" | "rules">("all");
+
+  // GitHub Importer State
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [importRepoUrl, setImportRepoUrl] = useState("");
+  const [importLoading, setImportLoading] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importSuccess, setImportSuccess] = useState<string | null>(null);
+
+  // Publish to Registry State
+  const [publishLoading, setPublishLoading] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
 
   const applyPreset = (preset: Preset) => {
     setName(preset.name);
@@ -116,7 +131,101 @@ export default function StackComposerPage() {
     URL.revokeObjectURL(url);
   };
 
-  // Grade color helper
+  // Handle GitHub Repo Import
+  const handleImportFromGitHub = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!importRepoUrl.trim()) return;
+
+    setImportLoading(true);
+    setImportError(null);
+    setImportSuccess(null);
+
+    try {
+      const res = await fetch("/api/import/github", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repoUrl: importRepoUrl.trim() }),
+      });
+      const data = (await res.json()) as ImportGitHubResult & { error?: string };
+
+      if (!res.ok || data.error) {
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+
+      const imported = data.manifest;
+      setName(imported.name);
+      setSlug(imported.slug);
+      setVersion(imported.version);
+      setDescription(imported.description);
+
+      // Select any matching MCPs in catalog or keep them selected
+      const importedMcpKeys = Object.keys(imported.mcps);
+      const matchedMcpIds = CATALOG_MCPS.filter((m) => importedMcpKeys.includes(m.id)).map(
+        (m) => m.id,
+      );
+      if (matchedMcpIds.length > 0) setSelectedMcps(matchedMcpIds);
+
+      // Match skills by slug
+      const importedSkillSlugs = imported.skills.map((s) => s.slug);
+      const matchedSkillIds = CATALOG_SKILLS.filter((s) =>
+        importedSkillSlugs.includes(s.skill.slug),
+      ).map((s) => s.id);
+      if (matchedSkillIds.length > 0) setSelectedSkills(matchedSkillIds);
+
+      // Match rules by slug
+      const importedRuleSlugs = imported.rules.map((r) => r.slug);
+      const matchedRuleIds = CATALOG_RULES.filter((r) =>
+        importedRuleSlugs.includes(r.rule.slug),
+      ).map((r) => r.id);
+      if (matchedRuleIds.length > 0) setSelectedRules(matchedRuleIds);
+
+      setImportSuccess(
+        `Imported ${data.importedFiles.length} file(s) from ${imported.name} (Grade ${data.report.grade}, Score ${data.report.score}/100)`,
+      );
+      setTimeout(() => {
+        setIsImportModalOpen(false);
+        setImportSuccess(null);
+      }, 1500);
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : "Failed to import GitHub repository");
+    } finally {
+      setImportLoading(false);
+    }
+  };
+
+  // Handle Publish Stack to Registry
+  const handlePublishStack = async () => {
+    if (!lintReport.passed) {
+      setPublishError("Stack must achieve Grade A–C without errors to publish.");
+      setTimeout(() => setPublishError(null), 4000);
+      return;
+    }
+
+    setPublishLoading(true);
+    setPublishError(null);
+
+    try {
+      const res = await fetch("/api/stacks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(manifest),
+      });
+      const data = (await res.json()) as { stack?: { slug: string }; error?: string };
+
+      if (!res.ok || data.error) {
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+
+      if (data.stack?.slug) {
+        router.push(`/stacks/${data.stack.slug}`);
+      }
+    } catch (err) {
+      setPublishError(err instanceof Error ? err.message : "Failed to publish stack");
+    } finally {
+      setPublishLoading(false);
+    }
+  };
+
   const gradeStyles = (grade: LintReport["grade"]) => {
     switch (grade) {
       case "A":
@@ -167,18 +276,16 @@ export default function StackComposerPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          <button
+            onClick={() => setIsImportModalOpen(true)}
+            className="text-xs font-medium text-zinc-200 hover:text-white px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 transition flex items-center gap-1.5"
+          >
+            <span>🐙</span> Import from GitHub
+          </button>
           <span className="text-xs font-mono text-zinc-400 hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-zinc-900 border border-zinc-800">
             <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
             Linter v0.1.0 Active
           </span>
-          <a
-            href="https://github.com"
-            target="_blank"
-            rel="noreferrer"
-            className="text-xs text-zinc-400 hover:text-white px-2.5 py-1 rounded bg-zinc-900 border border-zinc-800 transition"
-          >
-            CLI Reference
-          </a>
         </div>
       </header>
 
@@ -651,6 +758,40 @@ export default function StackComposerPage() {
             </div>
           </div>
 
+          {/* Publish to Registry Banner & Action */}
+          <div className="p-4 rounded-xl bg-zinc-900/90 border border-zinc-800 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-xs font-semibold text-white flex items-center gap-1.5">
+                <span>🌐</span> Publish to VibeStack Registry
+              </div>
+              <p className="text-[11px] text-zinc-400 mt-0.5">
+                Get a shareable URL and install via remote CLI command
+              </p>
+            </div>
+            <button
+              onClick={handlePublishStack}
+              disabled={publishLoading || !lintReport.passed}
+              className={`px-4 py-2 rounded-lg text-xs font-semibold transition shrink-0 flex items-center gap-1.5 ${
+                !lintReport.passed
+                  ? "bg-zinc-800 text-zinc-500 cursor-not-allowed border border-zinc-700/50"
+                  : "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/40"
+              }`}
+            >
+              {publishLoading ? (
+                <span>Publishing...</span>
+              ) : (
+                <>
+                  <span>🚀</span> Publish Stack
+                </>
+              )}
+            </button>
+          </div>
+          {publishError && (
+            <div className="p-2.5 rounded-lg bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs font-mono">
+              {publishError}
+            </div>
+          )}
+
           {/* CLI Terminal Command Box */}
           <div className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800 flex flex-col gap-2.5">
             <div className="flex items-center justify-between">
@@ -723,6 +864,100 @@ export default function StackComposerPage() {
           </div>
         </section>
       </main>
+
+      {/* ================================================================= */}
+      {/* IMPORT FROM GITHUB MODAL                                          */}
+      {/* ================================================================= */}
+      {isImportModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="max-w-lg w-full bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+            <div className="px-5 py-4 border-b border-zinc-800 flex items-center justify-between bg-zinc-950/60">
+              <div className="flex items-center gap-2.5">
+                <span className="text-xl">🐙</span>
+                <div>
+                  <h3 className="font-semibold text-sm text-zinc-100">Import from GitHub</h3>
+                  <p className="text-[11px] text-zinc-400">
+                    Extract SKILL.md, rules, and MCP configs from any repo
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsImportModalOpen(false)}
+                className="h-8 w-8 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 flex items-center justify-center text-sm transition"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleImportFromGitHub} className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-mono text-zinc-400 mb-1.5">
+                  GitHub Repository URL
+                </label>
+                <input
+                  type="text"
+                  value={importRepoUrl}
+                  onChange={(e) => setImportRepoUrl(e.target.value)}
+                  placeholder="https://github.com/owner/repo"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-200 font-mono focus:outline-none focus:border-emerald-500/50"
+                  autoFocus
+                />
+              </div>
+
+              {/* Suggestions */}
+              <div className="space-y-1.5">
+                <span className="text-[10px] text-zinc-500 uppercase tracking-wider font-mono">
+                  Quick Examples:
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    "https://github.com/upstash/context7-mcp",
+                    "https://github.com/modelcontextprotocol/servers",
+                  ].map((example) => (
+                    <button
+                      key={example}
+                      type="button"
+                      onClick={() => setImportRepoUrl(example)}
+                      className="text-[11px] px-2 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 font-mono transition"
+                    >
+                      {example.replace("https://github.com/", "")}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Status & Errors */}
+              {importError && (
+                <div className="p-3 rounded-lg bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs">
+                  {importError}
+                </div>
+              )}
+              {importSuccess && (
+                <div className="p-3 rounded-lg bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-xs">
+                  ✔ {importSuccess}
+                </div>
+              )}
+
+              <div className="pt-2 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setIsImportModalOpen(false)}
+                  className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-300 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={importLoading || !importRepoUrl.trim()}
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-semibold text-white transition flex items-center gap-1.5"
+                >
+                  {importLoading ? "Fetching Repo..." : "Import Stack"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* ================================================================= */}
       {/* INSPECT SLIDE-OVER / MODAL                                        */}
