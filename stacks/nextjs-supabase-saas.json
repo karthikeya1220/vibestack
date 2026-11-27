@@ -1,0 +1,58 @@
+{
+  "name": "Full-Stack Next.js + Supabase SaaS",
+  "slug": "nextjs-supabase-saas",
+  "version": "1.0.0",
+  "description": "Production ready web app stack with App Router, Supabase platform, context search, and RLS security.",
+  "mcps": {
+    "context7": {
+      "type": "local",
+      "command": "npx",
+      "args": ["-y", "@upstash/context7-mcp@latest"]
+    },
+    "supabase": {
+      "type": "local",
+      "command": "npx",
+      "args": ["-y", "@supabase/mcp-server-supabase@latest"],
+      "env": {
+        "SUPABASE_ACCESS_TOKEN": "{env:SUPABASE_ACCESS_TOKEN}"
+      }
+    },
+    "github": {
+      "type": "local",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github@latest"],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "{env:GITHUB_PERSONAL_ACCESS_TOKEN}"
+      }
+    }
+  },
+  "skills": [
+    {
+      "slug": "nextjs-app-router",
+      "content": "---\nname: nextjs-app-router\ndescription: Guidelines and patterns for Next.js App Router with React Server Components\n---\n\n# Next.js App Router Architecture\n\n## Core Rules\n1. **Server Components by Default**: Keep components on the server unless interactivity is strictly required (event handlers, hooks).\n2. **Colocate Data Fetching**: Fetch data directly in Server Components using async/await and React cache.\n3. **Validate Server Action Inputs**: Always validate arguments to Server Actions with Zod before executing business logic.\n4. **Loading & Error Boundaries**: Provide `loading.tsx` and `error.tsx` for route segments with streaming states.\n"
+    },
+    {
+      "slug": "supabase-rls-security",
+      "content": "---\nname: supabase-rls-security\ndescription: Production checklist for Supabase Row Level Security and PostgreSQL policies\n---\n\n# Supabase Row Level Security (RLS)\n\n## Critical Checklist\n1. **Enable RLS on Every Table**: Never expose a public schema table without `ALTER TABLE ... ENABLE ROW LEVEL SECURITY;`.\n2. **Explicit SELECT/INSERT/UPDATE/DELETE**: Write distinct policies for each verb rather than generic `FOR ALL`.\n3. **Use `auth.uid()`**: Anchor tenant isolation directly to authenticated session claims:\n   ```sql\n   CREATE POLICY \"Users can only read own data\" ON items\n     FOR SELECT USING (auth.uid() = user_id);\n   ```\n4. **Service Role Caution**: Restrict `service_role` keys to trusted backend processes only; never expose them client-side.\n"
+    },
+    {
+      "slug": "strict-zod-api",
+      "content": "---\nname: strict-zod-api\ndescription: Strict contract-first API development using Zod schemas and inferred TypeScript types\n---\n\n# Strict Zod API Contracts\n\n## Guidelines\n1. **Single Source of Truth**: Define request payloads and response contracts as Zod schemas. Infer static types via `z.infer<typeof Schema>`.\n2. **Never Cast With `as`**: Parse or safeParse incoming untrusted data. Handle validation issues before domain logic runs.\n3. **Consistent Error Envelopes**: Return structured error arrays with `issues: [{ path, message }]` on 400 Bad Request.\n4. **Strict Object Shapes**: Prefer `.strict()` or `.strip()` to eliminate unexpected payload properties.\n"
+    }
+  ],
+  "rules": [
+    {
+      "slug": "typescript-strict",
+      "content": "# TypeScript Strict Guardrails\n\n- Enable `strict: true` and `noUncheckedIndexedAccess: true` in tsconfig.\n- Never use `any`. Use `unknown` for unverified data and narrow with Zod or type guards.\n- Avoid non-null assertions (`!`). Prefer explicit null checks or fallback defaults.\n- Type all exported function signatures and public API return values.\n",
+      "globs": ["**/*.ts", "**/*.tsx"]
+    },
+    {
+      "slug": "no-secret-leaks",
+      "content": "# Zero Secret Leaks Policy\n\n- NEVER hardcode API keys, personal access tokens, or private keys in source files or config.\n- Always reference secrets via environment variables (`process.env` or `${VAR}` in configs).\n- Document all required environment variables in `.env.example` with descriptive placeholder comments.\n- Verify that secret tokens (e.g. `sk-`, `ghp_`, `AKIA`) are never committed to git history.\n"
+    }
+  ],
+  "env": {
+    "SUPABASE_ACCESS_TOKEN": "Supabase Personal Access Token",
+    "GITHUB_PERSONAL_ACCESS_TOKEN": "GitHub Personal Access Token with repo scope"
+  }
+}

@@ -40,12 +40,20 @@ export default async function StackDetailPage({
           </div>
         </div>
 
-        <Link
-          href="/"
-          className="text-xs text-zinc-300 hover:text-white px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 transition flex items-center gap-1.5"
-        >
-          <span>←</span> Back to Composer
-        </Link>
+        <div className="flex items-center gap-2.5">
+          <Link
+            href="/explore"
+            className="text-xs text-zinc-300 hover:text-white px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 transition flex items-center gap-1.5"
+          >
+            <span>🌐</span> Explore Registry
+          </Link>
+          <Link
+            href="/"
+            className="text-xs text-zinc-300 hover:text-white px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 transition flex items-center gap-1.5"
+          >
+            <span>←</span> Back to Composer
+          </Link>
+        </div>
       </header>
 
       {/* Main Content */}

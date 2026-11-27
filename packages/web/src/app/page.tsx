@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { lintManifest } from "@vibestack/linter";
 import type { LintFinding, LintReport } from "@vibestack/schema";
@@ -276,6 +277,12 @@ export default function StackComposerPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          <Link
+            href="/explore"
+            className="text-xs font-medium text-emerald-400 hover:text-emerald-300 px-3 py-1.5 rounded-lg bg-emerald-950/20 hover:bg-emerald-950/40 border border-emerald-500/30 transition flex items-center gap-1.5"
+          >
+            <span>🌐</span> Explore Registry
+          </Link>
           <button
             onClick={() => setIsImportModalOpen(true)}
             className="text-xs font-medium text-zinc-200 hover:text-white px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 transition flex items-center gap-1.5"
