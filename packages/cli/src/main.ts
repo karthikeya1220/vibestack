@@ -1,9 +1,11 @@
 import path from "node:path";
+import { lintManifest } from "@vibestack/linter";
 import {
   environmentIdSchema,
   vibeManifestSchema,
   type EnvironmentId,
   type FileOutcome,
+  type LintReport,
   type Manifest,
   type VibeManifest,
 } from "@vibestack/schema";
@@ -25,6 +27,7 @@ interface CliOptions {
   rest: string[];
   root: string;
   env: EnvironmentId | null;
+  strict: boolean;
   help: boolean;
   version: boolean;
 }
@@ -33,7 +36,8 @@ const HELP = `vibe - VibeStack agent environment installer
 
 Usage:
   vibe init [--root <dir>]                          Detect environments and create vibestack.json if missing
-  vibe add <manifest-file> [--root <dir>] [--env <id>]  Install a stack bundle (MCPs, skills, rules, .env.example)
+  vibe add <manifest-file> [--root <dir>] [--env <id>] [--strict]  Install a stack bundle (MCPs, skills, rules, .env.example)
+  vibe lint <manifest-file>                         Score a bundle 0-100 for production readiness (exits 1 when it fails)
   vibe install [--root <dir>] [--env <id>]          Sync shared config into agent environments
   vibe status  [--root <dir>] [--env <id>]          Report sync state (exits 1 when out of sync)
   vibe --version                                    Print the CLI version
@@ -50,6 +54,7 @@ function parseArgs(argv: readonly string[]): CliOptions {
   const positionals: string[] = [];
   let root = process.cwd();
   let env: EnvironmentId | null = null;
+  let strict = false;
   let help = false;
   let version = false;
 
@@ -61,6 +66,8 @@ function parseArgs(argv: readonly string[]): CliOptions {
       help = true;
     } else if (arg === "--version" || arg === "-v") {
       version = true;
+    } else if (arg === "--strict") {
+      strict = true;
     } else if (arg === "--root") {
       const value = argv[i + 1];
       if (value === undefined) throw new CliError("--root requires a directory argument");
@@ -85,7 +92,7 @@ function parseArgs(argv: readonly string[]): CliOptions {
   }
 
   const command = positionals[0] ?? (help || version ? "help" : "help");
-  return { command, rest: positionals.slice(1), root, env, help, version };
+  return { command, rest: positionals.slice(1), root, env, strict, help, version };
 }
 
 function expectNoMoreArgs(options: CliOptions, command: string): void {
@@ -125,8 +132,46 @@ async function runInit(root: string): Promise<void> {
   console.log(`  environments: ${detected}`);
 }
 
-async function runAdd(root: string, manifestFile: string, env: EnvironmentId | null): Promise<void> {
+/** Formats a lint report as a score line plus a findings table. */
+function printLintReport(report: LintReport): void {
+  console.log(`Score: ${report.score}/100  Grade: ${report.grade}  ${report.passed ? "PASS" : "FAIL"}`);
+  if (report.findings.length === 0) {
+    console.log("  no findings");
+    return;
+  }
+  const severityWidth = Math.max(8, ...report.findings.map((f) => f.severity.length));
+  const ruleWidth = Math.max(7, ...report.findings.map((f) => f.ruleId.length));
+  const pathWidth = Math.max(4, ...report.findings.map((f) => f.path.length));
+  for (const finding of report.findings) {
+    const penalty = `-${finding.penalty}`.padStart(5);
+    console.log(
+      `  ${finding.severity.padEnd(severityWidth)}  ${finding.ruleId.padEnd(ruleWidth)}  ${finding.path.padEnd(pathWidth)}  ${penalty}  ${finding.message}`,
+    );
+  }
+}
+
+async function runAdd(
+  root: string,
+  manifestFile: string,
+  env: EnvironmentId | null,
+  strict: boolean,
+): Promise<void> {
   const bundle: Manifest = await loadBundle(manifestFile);
+
+  // Strict mode lints before any file is touched so a failing bundle aborts cleanly.
+  if (strict) {
+    const report = lintManifest(bundle);
+    if (!report.passed) {
+      const summary = report.findings
+        .map((finding) => `${finding.ruleId} at ${finding.path}`)
+        .join("; ");
+      throw new CliError(
+        `strict lint failed for ${manifestFile} (score ${report.score}/100, grade ${report.grade}): ${summary}`,
+      );
+    }
+    console.log(`Strict lint passed: score ${report.score}/100, grade ${report.grade}`);
+  }
+
   const environmentIds = await resolveAddEnvironments(root, env);
 
   console.log(
@@ -144,6 +189,19 @@ async function runAdd(root: string, manifestFile: string, env: EnvironmentId | n
     for (const [key, description] of envEntries) {
       console.log(`  ${key}${description.trim() !== "" ? ` — ${description}` : ""}`);
     }
+  }
+}
+
+async function runLint(manifestFile: string): Promise<void> {
+  const bundle = await loadBundle(manifestFile);
+  const report = lintManifest(bundle);
+
+  console.log(`Linting "${bundle.name}@${bundle.version}"`);
+  printLintReport(report);
+
+  if (!report.passed) {
+    console.error("\nBundle failed production readiness lint.");
+    process.exitCode = 1;
   }
 }
 
@@ -199,6 +257,10 @@ export async function runCli(argv: readonly string[]): Promise<void> {
     return;
   }
 
+  if (options.strict && options.command !== "add") {
+    throw new CliError(`--strict is only supported for "add" (try --help)`);
+  }
+
   switch (options.command) {
     case "init":
       expectNoMoreArgs(options, "init");
@@ -207,13 +269,25 @@ export async function runCli(argv: readonly string[]): Promise<void> {
     case "add": {
       const manifestFile = options.rest[0];
       if (manifestFile === undefined) {
-        throw new CliError("usage: vibe add <manifest-file> [--root <dir>] [--env <id>]");
+        throw new CliError("usage: vibe add <manifest-file> [--root <dir>] [--env <id>] [--strict]");
       }
       const extra = options.rest[1];
       if (extra !== undefined) {
         throw new CliError(`unexpected argument "${extra}" for "add" (try --help)`);
       }
-      await runAdd(options.root, manifestFile, options.env);
+      await runAdd(options.root, manifestFile, options.env, options.strict);
+      return;
+    }
+    case "lint": {
+      const manifestFile = options.rest[0];
+      if (manifestFile === undefined) {
+        throw new CliError("usage: vibe lint <manifest-file>");
+      }
+      const extra = options.rest[1];
+      if (extra !== undefined) {
+        throw new CliError(`unexpected argument "${extra}" for "lint" (try --help)`);
+      }
+      await runLint(manifestFile);
       return;
     }
     case "install":

@@ -52,5 +52,6 @@ export const ManifestSchema = z.object({
 export type Manifest = z.infer<typeof ManifestSchema>;
 
 export * from "./api";
+export * from "./linter";
 export * from "./manifest";
 export * from "./mcp";

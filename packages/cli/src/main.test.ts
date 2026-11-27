@@ -1,13 +1,16 @@
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runCli } from "./main";
 
 let logs: string[];
+let savedExitCode: typeof process.exitCode;
 
 beforeEach(() => {
   logs = [];
+  savedExitCode = process.exitCode;
+  process.exitCode = undefined;
   vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => {
     logs.push(args.join(" "));
   });
@@ -17,6 +20,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  process.exitCode = savedExitCode;
   vi.restoreAllMocks();
 });
 
@@ -211,5 +215,75 @@ describe("vibe add", () => {
       runCli(["add", path.join(root, "nope.json"), "--root", root]),
     ).rejects.toThrow(/manifest file not found/);
     await expect(runCli(["add", "--root", root])).rejects.toThrow(/usage: vibe add/);
+  });
+});
+
+describe("vibe lint", () => {
+  it("scores a healthy bundle A/100 and exits 0", async () => {
+    const root = await tmpDir("vibestack-lint-pass-");
+    const manifestFile = await writeBundle(root);
+
+    await runCli(["lint", manifestFile]);
+
+    expect(output()).toContain('Linting "Acme Stack@2.0.0"');
+    expect(output()).toContain("Score: 100/100  Grade: A  PASS");
+    expect(process.exitCode ?? 0).toBe(0);
+  });
+
+  it("flags an unsafe bundle, prints findings, and exits 1", async () => {
+    const root = await tmpDir("vibestack-lint-fail-");
+    const manifestFile = await writeBundle(root, {
+      ...bundle,
+      skills: [{ slug: "leaky", content: "CI token: ghp_abcdefghijklmnopqrstuv1234567890" }],
+    });
+
+    await runCli(["lint", manifestFile]);
+
+    expect(output()).toContain("Score: 70/100  Grade: C  FAIL");
+    expect(output()).toContain("no-hardcoded-secrets");
+    expect(output()).toContain("skills[0].content");
+    expect(output()).toContain("Bundle failed production readiness lint.");
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("requires a manifest file and rejects --strict on lint", async () => {
+    await expect(runCli(["lint"])).rejects.toThrow(/usage: vibe lint/);
+
+    const root = await tmpDir("vibestack-lint-strict-");
+    const manifestFile = await writeBundle(root);
+    await expect(runCli(["lint", manifestFile, "--strict"])).rejects.toThrow(
+      /--strict is only supported/,
+    );
+  });
+});
+
+describe("vibe add --strict", () => {
+  it("installs a healthy bundle when the lint passes", async () => {
+    const root = await tmpDir("vibestack-strict-pass-");
+    const manifestFile = await writeBundle(root);
+
+    await runCli(["add", manifestFile, "--root", root, "--env", "antigravity", "--strict"]);
+
+    expect(output()).toContain("Strict lint passed: score 100/100, grade A");
+    expect(
+      await readFile(path.join(root, ".agents/skills/ship-it/SKILL.md"), "utf8"),
+    ).toBe(bundle.skills[0]?.content);
+  });
+
+  it("blocks an unsafe manifest before writing any files", async () => {
+    const root = await tmpDir("vibestack-strict-block-");
+    const manifestFile = await writeBundle(root, {
+      ...bundle,
+      mcps: {
+        remote: { type: "remote", url: "http://insecure.example.com/mcp" },
+      },
+    });
+
+    await expect(
+      runCli(["add", manifestFile, "--root", root, "--env", "antigravity", "--strict"]),
+    ).rejects.toThrow(/strict lint failed.*https-only-remote-mcp/);
+
+    expect(output()).not.toContain("Adding bundle");
+    expect(await readdir(root)).toEqual(["bundle.json"]);
   });
 });

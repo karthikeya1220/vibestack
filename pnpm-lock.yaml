@@ -197,12 +197,28 @@ importers:
 
   packages/cli:
     dependencies:
+      '@vibestack/linter':
+        specifier: workspace:*
+        version: link:../linter
       '@vibestack/schema':
         specifier: workspace:*
         version: link:../schema
       zod:
         specifier: ^4.0.0
         version: 4.6.7
+    devDependencies:
+      tsup:
+        specifier: ^8.0.0
+        version: 8.5.1(postcss@8.5.33)(typescript@5.9.3)
+      vitest:
+        specifier: ^3.0.0
+        version: 3.2.7(@types/node@26.6.11)
+
+  packages/linter:
+    dependencies:
+      '@vibestack/schema':
+        specifier: workspace:*
+        version: link:../schema
     devDependencies:
       tsup:
         specifier: ^8.0.0

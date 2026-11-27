@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@vibestack/linter": "workspace:*",
     "@vibestack/schema": "workspace:*",
     "zod": "^4.0.0"
   },
