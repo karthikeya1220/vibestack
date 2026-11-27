@@ -5,4 +5,5 @@ coverage/
 *.tsbuildinfo
 *.bak
 .next/
+.playwright-mcp/
 .env*

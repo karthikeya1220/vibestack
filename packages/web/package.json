@@ -3,5 +3,28 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Next.js frontend. Scaffolded in a later sprint; intentionally has no scripts yet so turbo skips it."
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@vibestack/linter": "workspace:*",
+    "@vibestack/schema": "workspace:*",
+    "next": "^15.1.7",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "*",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.0.0",
+    "vitest": "^3.0.0"
+  }
 }
