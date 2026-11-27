@@ -4,8 +4,14 @@
   "environments": ["opencode", "antigravity", "cursor"],
   "mcpServers": {
     "context7": {
-      "type": "remote",
-      "url": "https://mcp.context7.com/mcp"
+      "type": "local",
+      "command": "npx",
+      "args": ["-y", "@upstash/context7-mcp@latest"]
+    },
+    "playwright": {
+      "type": "local",
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest"]
     }
   }
 }
