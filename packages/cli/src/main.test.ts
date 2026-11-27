@@ -1,0 +1,215 @@
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { runCli } from "./main";
+
+let logs: string[];
+
+beforeEach(() => {
+  logs = [];
+  vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => {
+    logs.push(args.join(" "));
+  });
+  vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+    logs.push(args.join(" "));
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+function output(): string {
+  return logs.join("\n");
+}
+
+function resetOutput(): void {
+  logs = [];
+}
+
+const bundle = {
+  name: "Acme Stack",
+  slug: "acme-stack",
+  version: "2.0.0",
+  description: "Example portable stack bundle",
+  mcps: {
+    context7: {
+      type: "local",
+      command: "npx",
+      args: ["-y", "@upstash/context7-mcp@latest"],
+    },
+  },
+  skills: [
+    {
+      slug: "ship-it",
+      content: "---\nname: Ship It\ndescription: Ship\n---\n\nShip it.\n",
+    },
+  ],
+  rules: [
+    {
+      slug: "style",
+      content: "# Style\n\nUse two spaces.",
+      globs: ["*.ts"],
+    },
+  ],
+  env: {
+    DATABASE_URL: "Postgres connection string",
+    API_KEY: "",
+  },
+};
+
+async function writeBundle(dir: string, data: unknown = bundle): Promise<string> {
+  const file = path.join(dir, "bundle.json");
+  await writeFile(file, JSON.stringify(data, null, 2));
+  return file;
+}
+
+async function tmpDir(prefix: string): Promise<string> {
+  return mkdtemp(path.join(os.tmpdir(), prefix));
+}
+
+describe("vibe init", () => {
+  it("creates a starter vibestack.json defaulting to opencode in a bare directory", async () => {
+    const root = await tmpDir("vibestack-init-");
+
+    await runCli(["init", "--root", root]);
+
+    const manifest = JSON.parse(await readFile(path.join(root, "vibestack.json"), "utf8"));
+    expect(manifest.name).toBe(path.basename(root));
+    expect(manifest.version).toBe("0.1.0");
+    expect(manifest.environments).toEqual(["opencode"]);
+    expect(manifest.mcpServers).toEqual({});
+    expect(output()).toContain("Created");
+  });
+
+  it("auto-detects environments from existing directories", async () => {
+    const root = await tmpDir("vibestack-init-detect-");
+    await mkdir(path.join(root, ".agents"));
+    await mkdir(path.join(root, ".cursor"));
+
+    await runCli(["init", "--root", root]);
+
+    const manifest = JSON.parse(await readFile(path.join(root, "vibestack.json"), "utf8"));
+    expect(manifest.environments).toEqual(["antigravity", "cursor"]);
+  });
+
+  it("leaves an existing vibestack.json untouched", async () => {
+    const root = await tmpDir("vibestack-init-existing-");
+    const existing = '{\n  "custom": true\n}\n';
+    await writeFile(path.join(root, "vibestack.json"), existing);
+
+    await runCli(["init", "--root", root]);
+
+    expect(await readFile(path.join(root, "vibestack.json"), "utf8")).toBe(existing);
+    expect(output()).toContain("left untouched");
+  });
+});
+
+describe("vibe add", () => {
+  it("installs a bundle into the specified environment (skills, rules, mcps, env)", async () => {
+    const root = await tmpDir("vibestack-add-ag-");
+    const manifestFile = await writeBundle(root);
+    await writeFile(path.join(root, ".env.example"), "API_KEY=keep-me\nOTHER=1\n");
+
+    await runCli(["add", manifestFile, "--root", root, "--env", "antigravity"]);
+
+    expect(await readFile(path.join(root, ".agents/skills/ship-it/SKILL.md"), "utf8")).toBe(
+      bundle.skills[0]?.content,
+    );
+    expect(await readFile(path.join(root, ".agents/rules/style.md"), "utf8")).toBe(
+      bundle.rules[0]?.content,
+    );
+
+    const mcpConfig = JSON.parse(await readFile(path.join(root, ".agents/mcp_config.json"), "utf8"));
+    expect(mcpConfig.mcpServers.context7).toEqual({
+      command: "npx",
+      args: ["-y", "@upstash/context7-mcp@latest"],
+    });
+
+    const envExample = await readFile(path.join(root, ".env.example"), "utf8");
+    expect(envExample).toContain("API_KEY=keep-me");
+    expect(envExample).toContain("# Postgres connection string");
+    expect(envExample).toContain("DATABASE_URL=");
+    expect((envExample.match(/^API_KEY=/gm) ?? []).length).toBe(1);
+    expect(output()).toContain("Required environment variables");
+    expect(output()).toContain("DATABASE_URL — Postgres connection string");
+
+    // Idempotent second run: everything unchanged, no duplicate env keys.
+    resetOutput();
+    await runCli(["add", manifestFile, "--root", root, "--env", "antigravity"]);
+    expect(output()).not.toContain("created");
+    expect(output()).not.toContain("updated");
+    expect(output()).toContain("unchanged");
+    const envAgain = await readFile(path.join(root, ".env.example"), "utf8");
+    expect((envAgain.match(/^DATABASE_URL=/gm) ?? []).length).toBe(1);
+  });
+
+  it("writes OpenCode bundle rules as a managed block preserving AGENTS.md", async () => {
+    const root = await tmpDir("vibestack-add-oc-");
+    await writeFile(path.join(root, "AGENTS.md"), "# Guardrails\n\n- keep me\n");
+    const manifestFile = await writeBundle(root);
+
+    await runCli(["add", manifestFile, "--root", root, "--env", "opencode"]);
+
+    const agents = await readFile(path.join(root, "AGENTS.md"), "utf8");
+    expect(agents).toContain("# Guardrails");
+    expect(agents).toContain("- keep me");
+    expect(agents).toContain("<!-- vibestack:managed:style:start -->");
+    expect(agents).toContain("<!-- vibestack:managed:style:end -->");
+    expect(agents).toContain("# Style");
+    expect(
+      await readFile(path.join(root, ".opencode/skills/ship-it/SKILL.md"), "utf8"),
+    ).toBe(bundle.skills[0]?.content);
+
+    const opencode = JSON.parse(await readFile(path.join(root, "opencode.json"), "utf8"));
+    expect(opencode.mcp.servers.context7.command).toEqual([
+      "npx",
+      "-y",
+      "@upstash/context7-mcp@latest",
+    ]);
+
+    resetOutput();
+    await runCli(["add", manifestFile, "--root", root, "--env", "opencode"]);
+    expect(output()).not.toContain("updated");
+    const agentsAgain = await readFile(path.join(root, "AGENTS.md"), "utf8");
+    expect(agentsAgain).toBe(agents);
+  });
+
+  it("auto-detects environments when --env is omitted", async () => {
+    const root = await tmpDir("vibestack-add-detect-");
+    await mkdir(path.join(root, ".cursor"));
+    const manifestFile = await writeBundle(root);
+
+    await runCli(["add", manifestFile, "--root", root]);
+
+    expect(
+      await readFile(path.join(root, ".cursor/skills/ship-it/SKILL.md"), "utf8"),
+    ).toBe(bundle.skills[0]?.content);
+
+    const mdc = await readFile(path.join(root, ".cursor/rules/style.mdc"), "utf8");
+    expect(mdc).toContain("description: style");
+    expect(mdc).toContain("globs: *.ts");
+    expect(mdc).toContain("alwaysApply: false");
+    expect(mdc).toContain("# Style");
+
+    const cursorMcp = JSON.parse(await readFile(path.join(root, ".cursor/mcp.json"), "utf8"));
+    expect(cursorMcp.mcpServers.context7.command).toBe("npx");
+  });
+
+  it("rejects an invalid manifest with a friendly schema error", async () => {
+    const root = await tmpDir("vibestack-add-bad-");
+    const manifestFile = await writeBundle(root, { ...bundle, slug: "Bad Slug" });
+
+    await expect(runCli(["add", manifestFile, "--root", root])).rejects.toThrow(/slug/);
+  });
+
+  it("rejects a missing manifest file and a missing argument", async () => {
+    const root = await tmpDir("vibestack-add-missing-");
+
+    await expect(
+      runCli(["add", path.join(root, "nope.json"), "--root", root]),
+    ).rejects.toThrow(/manifest file not found/);
+    await expect(runCli(["add", "--root", root])).rejects.toThrow(/usage: vibe add/);
+  });
+});

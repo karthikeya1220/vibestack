@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { deepMerge } from "./merge";
-import { mergeJsonConfig, syncRulesFile } from "./sync";
+import { appendEnvExample, mergeJsonConfig, syncOwnedFile, syncRulesFile } from "./sync";
 
 let root: string;
 
@@ -22,6 +22,149 @@ describe("deepMerge", () => {
 
   it("replaces arrays wholesale", () => {
     expect(deepMerge({ list: [1, 2, 3] }, { list: [9] })).toEqual({ list: [9] });
+  });
+
+  it("replaces whole entries under replaceEntryPaths without stale keys", () => {
+    const merged = deepMerge(
+      {
+        $schema: "https://opencode.ai/config.json",
+        model: "my/model",
+        mcp: {
+          timeout: { startup: 45000 },
+          servers: {
+            context7: { type: "remote", url: "https://old.example/mcp" },
+            mine: { type: "remote", url: "https://mine.example/mcp" },
+          },
+        },
+      },
+      {
+        mcp: {
+          servers: { context7: { type: "local", command: ["npx", "-y", "ctx"] } },
+        },
+      },
+      { replaceEntryPaths: ["mcp.servers"] },
+    );
+
+    expect(merged).toEqual({
+      $schema: "https://opencode.ai/config.json",
+      model: "my/model",
+      mcp: {
+        timeout: { startup: 45000 },
+        servers: {
+          context7: { type: "local", command: ["npx", "-y", "ctx"] },
+          mine: { type: "remote", url: "https://mine.example/mcp" },
+        },
+      },
+    });
+    expect(JSON.stringify(merged)).not.toContain("https://old.example/mcp");
+  });
+});
+
+describe("mergeJsonConfig replaceEntryPaths", () => {
+  it("switches a server from remote to local with zero stale keys", async () => {
+    const file = path.join(root, "opencode.json");
+    await writeFile(
+      file,
+      JSON.stringify(
+        {
+          $schema: "https://opencode.ai/config.json",
+          mcp: {
+            timeout: { startup: 45000 },
+            servers: {
+              context7: { type: "remote", url: "https://old.example/mcp" },
+              mine: { type: "remote", url: "https://mine.example/mcp" },
+            },
+          },
+        },
+        null,
+        2,
+      ),
+    );
+
+    const outcome = await mergeJsonConfig(
+      root,
+      "opencode.json",
+      { mcp: { servers: { context7: { type: "local", command: ["npx", "-y", "ctx"] } } } },
+      { replaceEntryPaths: ["mcp.servers"] },
+    );
+    expect(outcome.outcome).toBe("updated");
+    expect(outcome.backupPath).toBe("opencode.json.bak");
+
+    const merged = JSON.parse(await readFile(file, "utf8"));
+    expect(merged.mcp.servers.context7).toEqual({
+      type: "local",
+      command: ["npx", "-y", "ctx"],
+    });
+    expect(JSON.stringify(merged)).not.toContain("https://old.example/mcp");
+    expect(merged.mcp.servers.mine).toEqual({ type: "remote", url: "https://mine.example/mcp" });
+    expect(merged.mcp.timeout).toEqual({ startup: 45000 });
+    expect(merged.$schema).toBe("https://opencode.ai/config.json");
+
+    const again = await mergeJsonConfig(
+      root,
+      "opencode.json",
+      { mcp: { servers: { context7: { type: "local", command: ["npx", "-y", "ctx"] } } } },
+      { replaceEntryPaths: ["mcp.servers"] },
+    );
+    expect(again.outcome).toBe("unchanged");
+  });
+});
+
+describe("syncOwnedFile", () => {
+  it("creates, leaves untouched, and backs up before replacing", async () => {
+    const created = await syncOwnedFile(root, "skills/demo/SKILL.md", "# Demo\n");
+    expect(created.outcome).toBe("created");
+    expect(await readFile(path.join(root, "skills/demo/SKILL.md"), "utf8")).toBe("# Demo\n");
+
+    const same = await syncOwnedFile(root, "skills/demo/SKILL.md", "# Demo\n");
+    expect(same.outcome).toBe("unchanged");
+
+    const updated = await syncOwnedFile(root, "skills/demo/SKILL.md", "# Demo v2\n");
+    expect(updated.outcome).toBe("updated");
+    expect(updated.backupPath).toBe("SKILL.md.bak");
+    expect(await readFile(path.join(root, "skills/demo/SKILL.md"), "utf8")).toBe("# Demo v2\n");
+    expect(await readFile(path.join(root, "skills/demo/SKILL.md.bak"), "utf8")).toBe("# Demo\n");
+  });
+});
+
+describe("appendEnvExample", () => {
+  it("creates .env.example with a comment per key", async () => {
+    const outcome = await appendEnvExample(root, {
+      DATABASE_URL: "Postgres connection string",
+      API_KEY: "",
+    });
+    expect(outcome?.outcome).toBe("created");
+    const text = await readFile(path.join(root, ".env.example"), "utf8");
+    expect(text).toBe("# Postgres connection string\nDATABASE_URL=\nAPI_KEY=\n");
+  });
+
+  it("never overwrites existing keys, appends only missing ones, with a backup", async () => {
+    const file = path.join(root, ".env.example");
+    await writeFile(file, "API_KEY=keep-me\nOTHER=1\n");
+
+    const outcome = await appendEnvExample(root, {
+      DATABASE_URL: "Postgres connection string",
+      API_KEY: "ignored description",
+    });
+    expect(outcome?.outcome).toBe("updated");
+    expect(outcome?.backupPath).toBe(".env.example.bak");
+
+    const text = await readFile(file, "utf8");
+    expect(text).toContain("API_KEY=keep-me");
+    expect(text).toContain("# Postgres connection string");
+    expect(text).toContain("DATABASE_URL=");
+    expect(text).toContain("OTHER=1");
+    expect((text.match(/^API_KEY=/gm) ?? []).length).toBe(1);
+
+    const again = await appendEnvExample(root, { API_KEY: "ignored description" });
+    expect(again?.outcome).toBe("unchanged");
+  });
+
+  it("returns null for an empty env and unchanged for a complete file", async () => {
+    expect(await appendEnvExample(root, {})).toBeNull();
+    await writeFile(path.join(root, ".env.example"), "DATABASE_URL=\n");
+    const outcome = await appendEnvExample(root, { DATABASE_URL: "desc" });
+    expect(outcome?.outcome).toBe("unchanged");
   });
 });
 
