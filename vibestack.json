@@ -1,0 +1,11 @@
+{
+  "name": "vibestack",
+  "version": "0.1.0",
+  "environments": ["opencode", "antigravity", "cursor"],
+  "mcpServers": {
+    "context7": {
+      "type": "remote",
+      "url": "https://mcp.context7.com/mcp"
+    }
+  }
+}

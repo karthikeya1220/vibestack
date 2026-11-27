@@ -1,0 +1,7 @@
+{
+  "name": "@vibestack/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Next.js frontend. Scaffolded in a later sprint; intentionally has no scripts yet so turbo skips it."
+}

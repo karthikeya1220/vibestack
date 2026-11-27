@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@vibestack/schema": ["../schema/src/index.ts"]
+    }
+  },
+  "include": ["src", "tsup.config.ts"]
+}

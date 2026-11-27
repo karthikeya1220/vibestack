@@ -1,0 +1,16 @@
+{
+  "name": "vibestack",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@12.23.0",
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test"
+  },
+  "devDependencies": {
+    "@types/node": "*",
+    "turbo": "^2.0.0",
+    "typescript": "^5.0.0"
+  }
+}
