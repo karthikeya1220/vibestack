@@ -38,15 +38,15 @@
   "skills": [
     {
       "slug": "nextjs-app-router",
-      "content": "---\nname: nextjs-app-router\ndescription: Guidelines and patterns for Next.js App Router with React Server Components\n---\n\n# Next.js App Router Architecture\n\n## Core Rules\n1. **Server Components by Default**: Keep components on the server unless interactivity is strictly required (event handlers, hooks).\n2. **Colocate Data Fetching**: Fetch data directly in Server Components using async/await and React cache.\n3. **Validate Server Action Inputs**: Always validate arguments to Server Actions with Zod before executing business logic.\n4. **Loading & Error Boundaries**: Provide `loading.tsx` and `error.tsx` for route segments with streaming states.\n"
+      "content": "---\nname: nextjs-app-router\ndescription: Guidelines and patterns for Next.js App Router with React Server Components\n---\n\n# Next.js App Router Architecture\n\n## Core Rules\n1. Server Components by default; only use \"use client\" for interactivity.\n2. Colocate async data fetching in Server Components.\n3. Validate Server Action inputs with Zod.\n4. Provide loading.tsx and error.tsx for route segments.\n"
     },
     {
       "slug": "supabase-rls-security",
-      "content": "---\nname: supabase-rls-security\ndescription: Production checklist for Supabase Row Level Security and PostgreSQL policies\n---\n\n# Supabase Row Level Security (RLS)\n\n## Critical Checklist\n1. **Enable RLS on Every Table**: Never expose a public schema table without `ALTER TABLE ... ENABLE ROW LEVEL SECURITY;`.\n2. **Explicit SELECT/INSERT/UPDATE/DELETE**: Write distinct policies for each verb rather than generic `FOR ALL`.\n3. **Use `auth.uid()`**: Anchor tenant isolation directly to authenticated session claims:\n   ```sql\n   CREATE POLICY \"Users can only read own data\" ON items\n     FOR SELECT USING (auth.uid() = user_id);\n   ```\n4. **Service Role Caution**: Restrict `service_role` keys to trusted backend processes only; never expose them client-side.\n"
+      "content": "---\nname: supabase-rls-security\ndescription: Production checklist for Supabase Row Level Security and PostgreSQL policies\n---\n\n# Supabase Row Level Security (RLS)\n\n## Critical Checklist\n1. Enable RLS on every public schema table.\n2. Write distinct policies for SELECT, INSERT, UPDATE, DELETE.\n3. Anchor tenant isolation to auth.uid().\n"
     },
     {
       "slug": "strict-zod-api",
-      "content": "---\nname: strict-zod-api\ndescription: Strict contract-first API development using Zod schemas and inferred TypeScript types\n---\n\n# Strict Zod API Contracts\n\n## Guidelines\n1. **Single Source of Truth**: Define request payloads and response contracts as Zod schemas. Infer static types via `z.infer<typeof Schema>`.\n2. **Never Cast With `as`**: Parse or safeParse incoming untrusted data. Handle validation issues before domain logic runs.\n3. **Consistent Error Envelopes**: Return structured error arrays with `issues: [{ path, message }]` on 400 Bad Request.\n4. **Strict Object Shapes**: Prefer `.strict()` or `.strip()` to eliminate unexpected payload properties.\n"
+      "content": "---\nname: strict-zod-api\ndescription: Strict contract-first API development using Zod schemas and inferred TypeScript types\n---\n\n# Strict Zod API Contracts\n\n## Guidelines\n1. Define request and response contracts as Zod schemas. Infer static types.\n2. Never cast untrusted payloads with 'as'. Use safeParse().\n3. Return structured error arrays with issues on 400 Bad Request.\n"
     }
   ],
   "rules": [

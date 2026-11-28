@@ -37,8 +37,14 @@ export default async function ExplorePage() {
 
         <div className="flex items-center gap-3">
           <Link
+            href="/marketplace"
+            className="text-xs font-medium text-emerald-400 hover:text-emerald-300 px-3 py-1.5 rounded-lg bg-emerald-950/20 hover:bg-emerald-950/40 border border-emerald-500/30 transition flex items-center gap-1.5"
+          >
+            <span>🛍️</span> Marketplace (80+)
+          </Link>
+          <Link
             href="/"
-            className="text-xs text-zinc-300 hover:text-white px-3.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-750 transition flex items-center gap-1.5"
+            className="text-xs text-zinc-300 hover:text-white px-3.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 transition flex items-center gap-1.5"
           >
             <span>✨</span> Open Composer
           </Link>

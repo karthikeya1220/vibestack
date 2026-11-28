@@ -345,10 +345,16 @@ export default function StackComposerPage() {
 
         <div className="flex items-center gap-3">
           <Link
-            href="/explore"
-            className="text-xs font-medium text-emerald-400 hover:text-emerald-300 px-3 py-1.5 rounded-lg bg-emerald-950/20 hover:bg-emerald-950/40 border border-emerald-500/30 transition flex items-center gap-1.5"
+            href="/marketplace"
+            className="text-xs font-medium text-emerald-400 hover:text-emerald-300 px-3 py-1.5 rounded-lg bg-emerald-950/20 hover:bg-emerald-950/40 border border-emerald-500/30 transition flex items-center gap-1.5 font-telemetry"
           >
-            <span>🌐</span> Registry
+            <span>🛍️</span> Marketplace (80+)
+          </Link>
+          <Link
+            href="/explore"
+            className="text-xs font-medium text-zinc-300 hover:text-white px-3 py-1.5 rounded-lg bg-zinc-900/80 hover:bg-zinc-800 border border-white/10 transition flex items-center gap-1.5 font-telemetry"
+          >
+            <span>🌐</span> Stacks
           </Link>
           <button
             onClick={() => setIsImportModalOpen(true)}

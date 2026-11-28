@@ -1,0 +1,110 @@
+{
+  "name": "Resilient Microservice API Engine",
+  "slug": "microservice-api-engine",
+  "version": "1.0.0",
+  "description": "Dockerized, rate-limited backend engine with Upstash Redis, Docker orchestration, and structured Sentry telemetry.",
+  "mcps": {
+    "redis-upstash": {
+      "type": "local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@upstash/mcp-server@latest"
+      ],
+      "env": {
+        "UPSTASH_EMAIL": "{env:UPSTASH_EMAIL}",
+        "UPSTASH_API_KEY": "{env:UPSTASH_API_KEY}"
+      }
+    },
+    "docker": {
+      "type": "local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "docker-mcp-server@latest"
+      ]
+    },
+    "sentry": {
+      "type": "local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@sentry/mcp-server@latest"
+      ],
+      "env": {
+        "SENTRY_AUTH_TOKEN": "{env:SENTRY_AUTH_TOKEN}"
+      }
+    }
+  },
+  "skills": [
+    {
+      "slug": "strict-zod-api",
+      "content": "---\nname: strict-zod-api\ndescription: Strict contract-first API development using Zod schemas and inferred TypeScript types\n---\n\n# Strict Zod API Contracts\n\n## Guidelines\n1. Define request and response contracts as Zod schemas. Infer static types.\n2. Never cast untrusted payloads with 'as'. Use safeParse().\n3. Return structured error arrays with issues on 400 Bad Request.\n"
+    },
+    {
+      "slug": "docker-multi-stage-build",
+      "content": "---\nname: docker-multi-stage-build\ndescription: Best practices for lean, secure multi-stage Docker builds with standalone Next.js\n---\n\n# Docker Multi-Stage Build\n\n## Principles\n1. Separate builder stage from minimal production runtime runner.\n2. Run as non-root user (USER nodejs / USER 1001).\n3. Use Next.js output: \"standalone\" for 50MB minimal container images.\n"
+    },
+    {
+      "slug": "structured-observability",
+      "content": "---\nname: structured-observability\ndescription: Production observability patterns featuring health endpoints, JSON logging, and scrubbed boundaries\n---\n\n# Structured Observability & Error Boundaries\n\n## Standards\n1. Expose unauthenticated /api/health endpoint checking database and dependencies.\n2. Format server logs as structured JSON with level, traceId, and timestamp.\n3. Scrub sensitive tokens and PII before dispatching to Sentry.\n"
+    },
+    {
+      "slug": "rate-limit-and-bot-protection",
+      "content": "---\nname: rate-limit-and-bot-protection\ndescription: Defense against bot scraping, API abuse, and runaway LLM billing loops\n---\n\n# Rate Limiting & Bot Protection\n\n## Defense Gates\n1. Enforce IP sliding window rate limits on public endpoints using Upstash Redis.\n2. Cap per-user daily token allocations on AI proxy routes.\n3. Embed invisible honeypot fields on forms to trap automated bots.\n"
+    }
+  ],
+  "rules": [
+    {
+      "slug": "typescript-strict",
+      "content": "# TypeScript Strict Guardrails\n\n- Enable `strict: true` and `noUncheckedIndexedAccess: true` in tsconfig.\n- Never use `any`. Use `unknown` for unverified data and narrow with Zod or type guards.\n- Avoid non-null assertions (`!`). Prefer explicit null checks or fallback defaults.\n- Type all exported function signatures and public API return values.\n",
+      "globs": [
+        "**/*.ts",
+        "**/*.tsx"
+      ]
+    },
+    {
+      "slug": "api-error-envelope",
+      "content": "# Standard API Error Envelope\n\nEvery API error response must conform to the unified error schema:\n```json\n{\n  \"error\": {\n    \"code\": \"BAD_REQUEST\",\n    \"message\": \"Human readable explanation\",\n    \"details\": []\n  }\n}\n```\n- Include HTTP status code matching the semantic error (400, 401, 403, 404, 500).\n- Never leak raw stack traces or internal database error messages to clients.\n",
+      "globs": [
+        "**/api/**"
+      ]
+    },
+    {
+      "slug": "strict-rate-limiting-ai-routes",
+      "content": "# Mandatory Rate Limiting on AI Routes Policy\n\n- Every API route invoking external AI/LLM models MUST implement rate limiting prior to calling inference APIs.\n- Limit unauthenticated users strictly (e.g. 5 requests / hour) or require verified session authentication.\n- Track token usage in telemetry and return HTTP 429 Too Many Requests when limits are exceeded.\n- Never forward unbounded user input directly to prompt contexts without size truncation.\n",
+      "globs": [
+        "**/api/ai/**",
+        "**/api/generate/**",
+        "**/api/chat/**"
+      ]
+    }
+  ],
+  "env": {
+    "UPSTASH_EMAIL": "Upstash account email address",
+    "UPSTASH_API_KEY": "Upstash API management key",
+    "SENTRY_AUTH_TOKEN": "Sentry Auth Token with project read scope"
+  },
+  "prompts": [
+    {
+      "title": "Service Boundaries & SLA Reliability Plan",
+      "stage": "plan",
+      "prompt": "Define OpenAPI/Zod contract specs, Redis sliding window rate limit tiers, and health check endpoints prior to coding."
+    },
+    {
+      "title": "Scaffold Multi-Stage Container & Route Handlers",
+      "stage": "build",
+      "prompt": "Implement lightweight route handlers with strict error envelopes, multi-stage Docker build, and non-root execution."
+    },
+    {
+      "title": "Simulate Traffic Spikes & Container Vulnerabilities",
+      "stage": "audit",
+      "prompt": "Run load simulation to verify 429 rate limit responses under load, scan Docker image for vulnerabilities, and check health probes."
+    }
+  ],
+  "envHints": {
+    "UPSTASH_EMAIL": "Your email used on https://console.upstash.com",
+    "UPSTASH_API_KEY": "Obtain management key from https://console.upstash.com/account/api",
+    "SENTRY_AUTH_TOKEN": "Create auth token at https://sentry.io/settings/account/api/auth-tokens/"
+  }
+}

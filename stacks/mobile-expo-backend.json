@@ -15,7 +15,7 @@
         "SUPABASE_ACCESS_TOKEN": "{env:SUPABASE_ACCESS_TOKEN}"
       }
     },
-    "upstash": {
+    "redis-upstash": {
       "type": "local",
       "command": "npx",
       "args": [
@@ -42,15 +42,15 @@
   "skills": [
     {
       "slug": "strict-zod-api",
-      "content": "---\nname: strict-zod-api\ndescription: Strict contract-first API development using Zod schemas and inferred TypeScript types\n---\n\n# Strict Zod API Contracts\n\n## Guidelines\n1. **Single Source of Truth**: Define request payloads and response contracts as Zod schemas. Infer static types via `z.infer<typeof Schema>`.\n2. **Never Cast With `as`**: Parse or safeParse incoming untrusted data. Handle validation issues before domain logic runs.\n3. **Consistent Error Envelopes**: Return structured error arrays with `issues: [{ path, message }]` on 400 Bad Request.\n4. **Strict Object Shapes**: Prefer `.strict()` or `.strip()` to eliminate unexpected payload properties.\n"
+      "content": "---\nname: strict-zod-api\ndescription: Strict contract-first API development using Zod schemas and inferred TypeScript types\n---\n\n# Strict Zod API Contracts\n\n## Guidelines\n1. Define request and response contracts as Zod schemas. Infer static types.\n2. Never cast untrusted payloads with 'as'. Use safeParse().\n3. Return structured error arrays with issues on 400 Bad Request.\n"
     },
     {
       "slug": "rate-limit-and-bot-protection",
-      "content": "---\nname: rate-limit-and-bot-protection\ndescription: Defense against bot scraping, API abuse, and runaway LLM billing loops\n---\n\n# Rate Limiting & Bot Protection\n\n## Defense Gates\n1. **IP & User Sliding Windows**: Enforce tier-specific rate limits on every unauthenticated or public endpoint using Upstash Redis or in-memory token buckets.\n2. **Cost-Aware AI Budgeting**: Cap per-user daily token allocations on all LLM proxy routes. Return 429 when budget is exhausted.\n3. **Bot Detection Headers**: Inspect User-Agent, referer, and IP reputation. Block known scrapers and automation tools on high-value endpoints.\n4. **Honeypot Fields on Forms**: Include invisible honeypot form fields to trap naive submission bots without impacting accessibility.\n"
+      "content": "---\nname: rate-limit-and-bot-protection\ndescription: Defense against bot scraping, API abuse, and runaway LLM billing loops\n---\n\n# Rate Limiting & Bot Protection\n\n## Defense Gates\n1. Enforce IP sliding window rate limits on public endpoints using Upstash Redis.\n2. Cap per-user daily token allocations on AI proxy routes.\n3. Embed invisible honeypot fields on forms to trap automated bots.\n"
     },
     {
       "slug": "structured-observability",
-      "content": "---\nname: structured-observability\ndescription: Production observability patterns featuring health endpoints, JSON logging, and scrubbed boundaries\n---\n\n# Structured Observability & Error Boundaries\n\n## Standards\n1. **Deterministic /api/health**: Expose an unauthenticated health check endpoint verifying database connectivity, cache response, and dependency latency. Return 200 OK with uptime timestamp.\n2. **Structured JSON Logs**: Format all server logs as JSON with standard fields (`timestamp`, `level`, `service`, `traceId`, `message`).\n3. **PII & Secret Scrubbing**: Redact authorization headers, passwords, credit cards, and personal identifiers before dispatching telemetry to Sentry or stdout.\n4. **React Error Boundaries**: Wrap every major layout segment in an Error Boundary with user-friendly retry buttons rather than letting unhandled crashes produce white screens.\n"
+      "content": "---\nname: structured-observability\ndescription: Production observability patterns featuring health endpoints, JSON logging, and scrubbed boundaries\n---\n\n# Structured Observability & Error Boundaries\n\n## Standards\n1. Expose unauthenticated /api/health endpoint checking database and dependencies.\n2. Format server logs as structured JSON with level, traceId, and timestamp.\n3. Scrub sensitive tokens and PII before dispatching to Sentry.\n"
     }
   ],
   "rules": [

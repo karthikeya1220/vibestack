@@ -1,0 +1,84 @@
+{
+  "name": "Autonomous AI Agent Workbench",
+  "slug": "autonomous-ai-agent-workbench",
+  "version": "1.0.0",
+  "description": "Deep reasoning, sequential thinking, graph memory, and sandboxed execution for autonomous agents.",
+  "mcps": {
+    "sequential-thinking": {
+      "type": "local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-sequential-thinking@latest"
+      ]
+    },
+    "memory": {
+      "type": "local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-memory@latest"
+      ]
+    },
+    "filesystem": {
+      "type": "local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem@latest",
+        "./"
+      ]
+    }
+  },
+  "skills": [
+    {
+      "slug": "superpowers-plan-then-build",
+      "content": "---\nname: superpowers-plan-then-build\ndescription: Enforce structured multi-phase execution (Plan -> Build -> Audit) across all agent tasks\n---\n\n# Superpowers Plan-Then-Build Methodology\n\n## Protocol\n1. Stage 1 (Plan): Inspect files, enumerate invariants, identify risks, and draft plan.\n2. Stage 2 (Build): Implement changes incrementally; run unit tests after each unit.\n3. Stage 3 (Audit): Verify typecheck, test suite, and run adversarial red-team critique.\n"
+    },
+    {
+      "slug": "persistent-plan-and-memory",
+      "content": "---\nname: persistent-plan-and-memory\ndescription: Enforce persistent file-based task tracking and architectural memory across long sessions\n---\n\n# Persistent Plan & Memory Protocol\n\n## Protocol\n1. Maintain tasks/todo.md checklist at repository root.\n2. Maintain ARCHITECTURE.md with key architectural invariants.\n3. Read status at start of turn; mark items complete only upon verification.\n"
+    },
+    {
+      "slug": "tdd-and-red-team-loop",
+      "content": "---\nname: tdd-and-red-team-loop\ndescription: Rigorous Test-Driven Development and security red-team adversarial evaluation loop\n---\n\n# TDD & Red Team Verification Loop\n\n## The 3-Phase Loop\n1. Write failing test first (Red) exposing the desired behavior.\n2. Minimal implementation to make the test pass (Green).\n3. Adversarial red-team attack: test edge cases, race conditions, and malformed inputs.\n"
+    }
+  ],
+  "rules": [
+    {
+      "slug": "plan-before-editing",
+      "content": "# Plan Architecture Before Editing Policy\n\n- Before modifying existing files or creating new components, produce a clear written execution plan.\n- The plan must explicitly enumerate:\n  1. Affected files and dependency downstream impacts.\n  2. Invariants, security boundaries, and potential error states.\n  3. Verification strategy (unit tests, Playwright checks, typecheck).\n- Only proceed with file edits after the plan is fully formulated.\n"
+    },
+    {
+      "slug": "ai-agent-no-destructive-shell",
+      "content": "# No Destructive Shell Commands Policy\n\n- Agents must NEVER execute unverified recursive file deletions or filesystem wipes.\n- Never execute unverified remote download scripts piped to a shell interpreter.\n- Never bypass local pre-commit and typecheck verification hooks.\n- All file deletions must target explicit named file paths after confirmation.\n"
+    },
+    {
+      "slug": "typescript-strict",
+      "content": "# TypeScript Strict Guardrails\n\n- Enable `strict: true` and `noUncheckedIndexedAccess: true` in tsconfig.\n- Never use `any`. Use `unknown` for unverified data and narrow with Zod or type guards.\n- Avoid non-null assertions (`!`). Prefer explicit null checks or fallback defaults.\n- Type all exported function signatures and public API return values.\n",
+      "globs": [
+        "**/*.ts",
+        "**/*.tsx"
+      ]
+    }
+  ],
+  "env": {},
+  "prompts": [
+    {
+      "title": "Agent Reasoning Loop & Goal Decomposition",
+      "stage": "plan",
+      "prompt": "Define goal trees, sequential reasoning phases, and persistent graph entity memory structure before initiating autonomous turns."
+    },
+    {
+      "title": "Execute Incremental Agent Tool Turns",
+      "stage": "build",
+      "prompt": "Execute filesystem actions within sandboxed directories, verifying results after each step and recording state in memory."
+    },
+    {
+      "title": "Audit Safety Boundaries & Output Quality",
+      "stage": "audit",
+      "prompt": "Verify that agent mutations adhered strictly to read/write sandboxes and that all memory graph observations are valid."
+    }
+  ],
+  "envHints": {}
+}

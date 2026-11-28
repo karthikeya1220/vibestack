@@ -38,11 +38,11 @@
   "skills": [
     {
       "slug": "playwright-e2e-verify",
-      "content": "---\nname: playwright-e2e-verify\ndescription: Protocol for executing reliable end-to-end tests and diagnosing browser regressions\n---\n\n# Playwright E2E Verification Protocol\n\n## Workflow\n1. **Locate by User-Facing Roles**: Prefer `getByRole`, `getByText`, or `getByLabel` over fragile CSS selectors.\n2. **Auto-Waiting Assertions**: Always use web-first assertions like `await expect(locator).toBeVisible()` to eliminate arbitrary sleep calls.\n3. **Isolated Test State**: Ensure each test executes in its own browser context with fresh session cookies and storage.\n4. **Artifacts on Failure**: Automatically capture video and trace zip files on test failure for rapid debugging.\n"
+      "content": "---\nname: playwright-e2e-verify\ndescription: Protocol for executing reliable end-to-end tests and diagnosing browser regressions\n---\n\n# Playwright E2E Verification Protocol\n\n## Workflow\n1. Locate elements by accessible user-facing roles (getByRole, getByLabel).\n2. Use web-first assertions (await expect(locator).toBeVisible()).\n3. Run each test in isolated browser context with fresh storage.\n"
     },
     {
       "slug": "structured-observability",
-      "content": "---\nname: structured-observability\ndescription: Production observability patterns featuring health endpoints, JSON logging, and scrubbed boundaries\n---\n\n# Structured Observability & Error Boundaries\n\n## Standards\n1. **Deterministic /api/health**: Expose an unauthenticated health check endpoint verifying database connectivity, cache response, and dependency latency. Return 200 OK with uptime timestamp.\n2. **Structured JSON Logs**: Format all server logs as JSON with standard fields (`timestamp`, `level`, `service`, `traceId`, `message`).\n3. **PII & Secret Scrubbing**: Redact authorization headers, passwords, credit cards, and personal identifiers before dispatching telemetry to Sentry or stdout.\n4. **React Error Boundaries**: Wrap every major layout segment in an Error Boundary with user-friendly retry buttons rather than letting unhandled crashes produce white screens.\n"
+      "content": "---\nname: structured-observability\ndescription: Production observability patterns featuring health endpoints, JSON logging, and scrubbed boundaries\n---\n\n# Structured Observability & Error Boundaries\n\n## Standards\n1. Expose unauthenticated /api/health endpoint checking database and dependencies.\n2. Format server logs as structured JSON with level, traceId, and timestamp.\n3. Scrub sensitive tokens and PII before dispatching to Sentry.\n"
     }
   ],
   "rules": [

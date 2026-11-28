@@ -1,0 +1,112 @@
+{
+  "name": "Headless E-Commerce Storefront",
+  "slug": "headless-ecommerce-storefront",
+  "version": "1.0.0",
+  "description": "High-conversion commerce stack with Stripe checkouts, Redis caching, PostHog funnel tracking, and accessible UI.",
+  "mcps": {
+    "stripe": {
+      "type": "local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@stripe/mcp@latest"
+      ],
+      "env": {
+        "STRIPE_SECRET_KEY": "{env:STRIPE_SECRET_KEY}"
+      }
+    },
+    "redis-upstash": {
+      "type": "local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@upstash/mcp-server@latest"
+      ],
+      "env": {
+        "UPSTASH_EMAIL": "{env:UPSTASH_EMAIL}",
+        "UPSTASH_API_KEY": "{env:UPSTASH_API_KEY}"
+      }
+    },
+    "posthog": {
+      "type": "local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "posthog-mcp-server@latest"
+      ],
+      "env": {
+        "POSTHOG_API_KEY": "{env:POSTHOG_API_KEY}"
+      }
+    }
+  },
+  "skills": [
+    {
+      "slug": "stripe-checkout-portal",
+      "content": "---\nname: stripe-checkout-portal\ndescription: Implementation of Stripe Checkout sessions and Customer Billing Portal redirection\n---\n\n# Stripe Checkout & Portal Flow\n\n## Rules\n1. Create Checkout session with client_reference_id matching authenticated user ID.\n2. Direct customers to Stripe Customer Portal for payment method and invoice updates.\n3. Validate price IDs against server-side whitelist before initiating session.\n"
+    },
+    {
+      "slug": "redis-caching-invalidation",
+      "content": "---\nname: redis-caching-invalidation\ndescription: Cache key conventions, TTL policies, and selective invalidation using Upstash Redis\n---\n\n# Redis Caching & Invalidation Protocol\n\n## Principles\n1. Namespace cache keys hierarchically: app:entity:id.\n2. Always attach a sensible TTL (Time To Live) to every cached key.\n3. Invalidate related cache tags immediately upon mutating operations.\n"
+    },
+    {
+      "slug": "wcag-accessibility-audit",
+      "content": "---\nname: wcag-accessibility-audit\ndescription: Comprehensive verification protocol for WCAG 2.2 AA accessibility standards\n---\n\n# WCAG 2.2 AA Accessibility Audit\n\n## Checklist\n1. All interactive elements must be focusable via Tab with visible outline rings.\n2. Custom controls must supply appropriate role and aria-* attributes.\n3. Color contrast must exceed 4.5:1 for normal text and 3:1 for large text.\n4. Dynamic notifications must be announced via aria-live regions.\n"
+    },
+    {
+      "slug": "posthog-funnel-telemetry",
+      "content": "---\nname: posthog-funnel-telemetry\ndescription: Event tracking standards, funnel instrumentation, and PII anonymization with PostHog\n---\n\n# PostHog Funnel & Event Telemetry\n\n## Standards\n1. Use noun_verb event naming: user_signed_up, checkout_completed.\n2. Scrub passwords, credit cards, and tokens before dispatching event properties.\n3. Identify users only after explicit authentication with hashed IDs.\n"
+    }
+  ],
+  "rules": [
+    {
+      "slug": "typescript-strict",
+      "content": "# TypeScript Strict Guardrails\n\n- Enable `strict: true` and `noUncheckedIndexedAccess: true` in tsconfig.\n- Never use `any`. Use `unknown` for unverified data and narrow with Zod or type guards.\n- Avoid non-null assertions (`!`). Prefer explicit null checks or fallback defaults.\n- Type all exported function signatures and public API return values.\n",
+      "globs": [
+        "**/*.ts",
+        "**/*.tsx"
+      ]
+    },
+    {
+      "slug": "no-secret-leaks",
+      "content": "# Zero Secret Leaks Policy\n\n- NEVER hardcode API keys, personal access tokens, or private keys in source files or config.\n- Always reference secrets via environment variables (`process.env` or `${VAR}` in configs).\n- Document all required environment variables in `.env.example` with descriptive placeholder comments.\n- Verify that secret tokens (e.g. `sk-`, `ghp_`, `AKIA`) are never committed to git history.\n"
+    },
+    {
+      "slug": "no-mock-data-in-prod",
+      "content": "# No Mock Data in Production Policy\n\n- NEVER hardcode mock data arrays, placeholder users, or dummy metrics in production code paths.\n- All dynamic data MUST be backed by genuine database queries, API responses, or documented empty states.\n- If mock fixtures are required for local testing or Storybook, isolate them strictly inside `__tests__`, `*.test.ts`, or `fixtures/` directories.\n- Always provide accessible, styled empty states (e.g., \"No transactions yet\") rather than fallback mock lists.\n",
+      "globs": [
+        "**/src/**",
+        "!**/__tests__/**",
+        "!**/*.test.*"
+      ]
+    }
+  ],
+  "env": {
+    "STRIPE_SECRET_KEY": "Stripe Secret Key (sk_test_... or sk_live_...)",
+    "UPSTASH_EMAIL": "Upstash account email address",
+    "UPSTASH_API_KEY": "Upstash API management key",
+    "POSTHOG_API_KEY": "PostHog Personal API Key (phx_...)"
+  },
+  "prompts": [
+    {
+      "title": "Catalog Schema & Checkout Funnel Architecture",
+      "stage": "plan",
+      "prompt": "Map product SKU tables, inventory reservation logic, and PostHog conversion funnel telemetry before writing UI components."
+    },
+    {
+      "title": "Build Responsive Product Grid & Stripe Flow",
+      "stage": "build",
+      "prompt": "Implement product cards with cached Redis reads, accessible quantity pickers, and secure Stripe Checkout redirect sessions."
+    },
+    {
+      "title": "Audit Cart Edge Cases & Inventory Locks",
+      "stage": "audit",
+      "prompt": "Test concurrent checkout race conditions, verify webhook stock decrement idempotency, and audit WCAG accessibility."
+    }
+  ],
+  "envHints": {
+    "STRIPE_SECRET_KEY": "Get your API key at https://dashboard.stripe.com/apikeys",
+    "UPSTASH_EMAIL": "Your email used on https://console.upstash.com",
+    "UPSTASH_API_KEY": "Obtain management key from https://console.upstash.com/account/api",
+    "POSTHOG_API_KEY": "Generate Personal API Key in PostHog User Settings"
+  }
+}

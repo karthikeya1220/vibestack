@@ -1,0 +1,105 @@
+{
+  "name": "B2B Internal Ops Dashboard",
+  "slug": "b2b-internal-ops-dashboard",
+  "version": "1.0.0",
+  "description": "Enterprise operations hub with PostgreSQL, Linear ticket sync, Slack alerts, and granular RBAC controls.",
+  "mcps": {
+    "postgres": {
+      "type": "local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-postgres@latest"
+      ],
+      "env": {
+        "DATABASE_URL": "{env:DATABASE_URL}"
+      }
+    },
+    "linear": {
+      "type": "local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-server-linear@latest"
+      ],
+      "env": {
+        "LINEAR_API_KEY": "{env:LINEAR_API_KEY}"
+      }
+    },
+    "slack": {
+      "type": "local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-slack@latest"
+      ],
+      "env": {
+        "SLACK_BOT_TOKEN": "{env:SLACK_BOT_TOKEN}"
+      }
+    }
+  },
+  "skills": [
+    {
+      "slug": "auth-rbac-guard",
+      "content": "---\nname: auth-rbac-guard\ndescription: Defense-in-depth server-side session validation and Role-Based Access Control\n---\n\n# Server-Side Auth & RBAC Guard\n\n## Defense Guardrails\n1. Never trust client-provided userId or role parameters.\n2. Deriving identity from verified server-side session token.\n3. Scope database queries strictly by authenticated tenant ID.\n"
+    },
+    {
+      "slug": "bento-editorial-layout",
+      "content": "---\nname: bento-editorial-layout\ndescription: Principles for composing asymmetric high-conversion bento grids and editorial layouts\n---\n\n# Bento Grid & Editorial Layout System\n\n## Rules\n1. Anchor layouts with one prominent 2x2 hero card surrounded by 1x1 detail cards.\n2. Use subtle interior border gradients and ambient background glows.\n3. Ensure fluid responsiveness down to single-column mobile viewports.\n"
+    },
+    {
+      "slug": "strict-zod-api",
+      "content": "---\nname: strict-zod-api\ndescription: Strict contract-first API development using Zod schemas and inferred TypeScript types\n---\n\n# Strict Zod API Contracts\n\n## Guidelines\n1. Define request and response contracts as Zod schemas. Infer static types.\n2. Never cast untrusted payloads with 'as'. Use safeParse().\n3. Return structured error arrays with issues on 400 Bad Request.\n"
+    }
+  ],
+  "rules": [
+    {
+      "slug": "no-idors-or-unvalidated-inputs",
+      "content": "# Prevent IDORs & Unvalidated Inputs Policy\n\n- Every public API endpoint and Server Action must validate its payload against a strict Zod schema before processing.\n- NEVER query the database with a user-supplied ID without verifying that the authenticated user owns or has access to that record.\n- Do not expose internal sequential database IDs; prefer UUIDv4 or prefixed nanoids (e.g. `usr_123`, `org_456`).\n- Test authorization boundaries: verify that user A cannot view, edit, or delete user B's resources even with knowledge of the resource ID.\n",
+      "globs": [
+        "**/api/**",
+        "**/actions/**",
+        "**/server/**"
+      ]
+    },
+    {
+      "slug": "typescript-strict",
+      "content": "# TypeScript Strict Guardrails\n\n- Enable `strict: true` and `noUncheckedIndexedAccess: true` in tsconfig.\n- Never use `any`. Use `unknown` for unverified data and narrow with Zod or type guards.\n- Avoid non-null assertions (`!`). Prefer explicit null checks or fallback defaults.\n- Type all exported function signatures and public API return values.\n",
+      "globs": [
+        "**/*.ts",
+        "**/*.tsx"
+      ]
+    },
+    {
+      "slug": "sanitized-logging-no-pii",
+      "content": "# Sanitized Telemetry & Zero PII Policy\n\n- Server and client logs must NEVER print raw Authorization headers, cookies, passwords, or credit card numbers.\n- Redact customer email addresses or hash user identifiers before streaming telemetry to third-party collectors.\n- Use structured JSON logging envelopes with explicit `service`, `level`, and `timestamp` fields.\n"
+    }
+  ],
+  "env": {
+    "DATABASE_URL": "PostgreSQL connection string (postgresql://user:pass@host:5432/dbname)",
+    "LINEAR_API_KEY": "Linear Personal API Key (lin_api_...)",
+    "SLACK_BOT_TOKEN": "Slack Bot User OAuth Token (xoxb-placeholder-token)"
+  },
+  "prompts": [
+    {
+      "title": "Ops Permission Matrix & Database View Plan",
+      "stage": "plan",
+      "prompt": "Enumerate internal support roles (viewer, operator, admin) and design SQL materialized views for fast analytical querying."
+    },
+    {
+      "title": "Scaffold Bento Operations Dashboard",
+      "stage": "build",
+      "prompt": "Construct responsive bento operations layout with Linear issue links, role-gated mutation actions, and automated Slack notifications."
+    },
+    {
+      "title": "Audit RBAC Gating & PII Sanitization",
+      "stage": "audit",
+      "prompt": "Verify non-admin users cannot trigger mutation endpoints and audit all customer view cards to guarantee zero PII leakage."
+    }
+  ],
+  "envHints": {
+    "DATABASE_URL": "Configure database URL from your PostgreSQL provider dashboard",
+    "LINEAR_API_KEY": "Generate Linear API key at https://linear.app/settings/api",
+    "SLACK_BOT_TOKEN": "Create Slack bot at https://api.slack.com/apps and install to workspace"
+  }
+}
