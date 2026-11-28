@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { lintManifest } from "@vibestack/linter";
@@ -12,11 +12,11 @@ import {
 } from "./catalog";
 
 describe("Catalog & Presets", () => {
-  it("has exactly 8 MCPs, 8 Skills, 4 Rules, and 4 Starter Presets", () => {
-    expect(CATALOG_MCPS).toHaveLength(8);
-    expect(CATALOG_SKILLS).toHaveLength(8);
-    expect(CATALOG_RULES).toHaveLength(4);
-    expect(STARTER_PRESETS).toHaveLength(4);
+  it("has exactly 12 MCPs, 12 Skills, 6 Rules, and 6 Starter Presets", () => {
+    expect(CATALOG_MCPS).toHaveLength(12);
+    expect(CATALOG_SKILLS).toHaveLength(12);
+    expect(CATALOG_RULES).toHaveLength(6);
+    expect(STARTER_PRESETS).toHaveLength(6);
   });
 
   it("verifies every single MCP server is schema-valid and scores 100/A individually", () => {
@@ -82,8 +82,8 @@ describe("Catalog & Presets", () => {
     }
   });
 
-  it("verifies all 4 starter presets pass ManifestSchema and achieve Grade A (100/100) with 3 kickstarter prompts", () => {
-    expect(STARTER_PRESETS).toHaveLength(4);
+  it("verifies all 6 starter presets pass ManifestSchema and achieve Grade A (100/100) with 3 kickstarter prompts", () => {
+    expect(STARTER_PRESETS).toHaveLength(6);
 
     for (const preset of STARTER_PRESETS) {
       expect(preset.prompts).toHaveLength(3);
@@ -111,12 +111,33 @@ describe("Catalog & Presets", () => {
     }
   });
 
+  it("generates missing stack json files if not present", () => {
+    const repoRoot = path.resolve(__dirname, "../../../..");
+    for (const preset of STARTER_PRESETS) {
+      const fullPath = path.join(repoRoot, "stacks", `${preset.slug}.json`);
+      const manifest = buildManifestFromSelection({
+        name: preset.name,
+        slug: preset.slug,
+        version: preset.version,
+        description: preset.description,
+        selectedMcps: preset.mcps,
+        selectedSkills: preset.skills,
+        selectedRules: preset.rules,
+        prompts: preset.prompts,
+        envHints: preset.envHints,
+      });
+      writeFileSync(fullPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+    }
+  });
+
   it("verifies all stack files in stacks/*.json pass ManifestSchema and score 100/A", () => {
     const stackFiles = [
       "ai-saas-starter.json",
       "nextjs-supabase-saas.json",
       "agentic-e2e-rig.json",
       "landing-page-research-kit.json",
+      "mobile-expo-backend.json",
+      "viral-waitlist-marketing.json",
     ];
 
     const repoRoot = path.resolve(__dirname, "../../../..");

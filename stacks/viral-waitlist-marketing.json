@@ -1,0 +1,109 @@
+{
+  "name": "Viral Waitlist & Marketing Site",
+  "slug": "viral-waitlist-marketing",
+  "version": "1.0.0",
+  "description": "High-craft marketing launchpad with Magic UI components, Resend transactional emails, and Vercel analytics.",
+  "mcps": {
+    "magic-ui": {
+      "type": "local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@21st-dev/magic@latest"
+      ],
+      "env": {
+        "TWENTY_FIRST_API_KEY": "{env:TWENTY_FIRST_API_KEY}"
+      }
+    },
+    "resend": {
+      "type": "local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "resend-mcp@latest"
+      ],
+      "env": {
+        "RESEND_API_KEY": "{env:RESEND_API_KEY}"
+      }
+    },
+    "vercel": {
+      "type": "local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@vercel/mcp@latest"
+      ],
+      "env": {
+        "VERCEL_TOKEN": "{env:VERCEL_TOKEN}"
+      }
+    }
+  },
+  "skills": [
+    {
+      "slug": "frontend-design-system",
+      "content": "---\nname: frontend-design-system\ndescription: Design principles to eradicate generic AI UI and enforce cohesive typography, spacing, and contrast\n---\n\n# Frontend Design System & Anti-Slop Guidelines\n\n## Core Principles\n1. **Calibrated Typography Scale**: Never use arbitrary font sizes. Adhere to a strict geometric scale (12px, 14px, 16px, 20px, 24px, 32px, 48px) with explicit tracking and line-height.\n2. **Intentional Color Tokens**: Avoid washed-out neon gradients and generic grey-on-white defaults. Anchor backgrounds to deep neutrals (e.g. zinc-950) with high-contrast foreground text (minimum 4.5:1 WCAG ratio).\n3. **Cohesive 4px/8px Spatial Rhythm**: All padding, margins, and gaps must follow standard 4px/8px multipliers. Eliminate random spacing.\n4. **Purposeful Micro-Interactions**: Use crisp CSS transitions (150-200ms ease-out) for hover, active, and focus states. Every interactive element must have a visible keyboard focus ring.\n5. **No AI Clichés**: Ban placeholder hero illustrations, floating purple gradient blobs, and unstyled card borders that make interfaces look templated.\n"
+    },
+    {
+      "slug": "rate-limit-and-bot-protection",
+      "content": "---\nname: rate-limit-and-bot-protection\ndescription: Defense against bot scraping, API abuse, and runaway LLM billing loops\n---\n\n# Rate Limiting & Bot Protection\n\n## Defense Gates\n1. **IP & User Sliding Windows**: Enforce tier-specific rate limits on every unauthenticated or public endpoint using Upstash Redis or in-memory token buckets.\n2. **Cost-Aware AI Budgeting**: Cap per-user daily token allocations on all LLM proxy routes. Return 429 when budget is exhausted.\n3. **Bot Detection Headers**: Inspect User-Agent, referer, and IP reputation. Block known scrapers and automation tools on high-value endpoints.\n4. **Honeypot Fields on Forms**: Include invisible honeypot form fields to trap naive submission bots without impacting accessibility.\n"
+    },
+    {
+      "slug": "zero-downtime-deploy-checklist",
+      "content": "---\nname: zero-downtime-deploy-checklist\ndescription: Pre-flight checklist to ensure schema migrations and environment variables are safe for release\n---\n\n# Zero-Downtime Deploy Checklist\n\n## Pre-Flight Gates\n1. **Backwards-Compatible Schema**: Ensure database changes are non-breaking (expand and contract pattern). Add columns as nullable before requiring them in code.\n2. **Environment Variable Audit**: Run `vibe doctor` to confirm every `{env:VAR}` key is documented and configured in the production environment.\n3. **Dry-Run Production Build**: Execute `npm run build` and verify zero typecheck errors, lint errors, or unhandled promise rejections.\n4. **Canary / Preview Verification**: Deploy to a preview branch and verify `/api/health` responds HTTP 200 before cutting over production traffic.\n"
+    }
+  ],
+  "rules": [
+    {
+      "slug": "typescript-strict",
+      "content": "# TypeScript Strict Guardrails\n\n- Enable `strict: true` and `noUncheckedIndexedAccess: true` in tsconfig.\n- Never use `any`. Use `unknown` for unverified data and narrow with Zod or type guards.\n- Avoid non-null assertions (`!`). Prefer explicit null checks or fallback defaults.\n- Type all exported function signatures and public API return values.\n",
+      "globs": [
+        "**/*.ts",
+        "**/*.tsx"
+      ]
+    },
+    {
+      "slug": "no-secret-leaks",
+      "content": "# Zero Secret Leaks Policy\n\n- NEVER hardcode API keys, personal access tokens, or private keys in source files or config.\n- Always reference secrets via environment variables (`process.env` or `${VAR}` in configs).\n- Document all required environment variables in `.env.example` with descriptive placeholder comments.\n- Verify that secret tokens (e.g. `sk-`, `ghp_`, `AKIA`) are never committed to git history.\n"
+    },
+    {
+      "slug": "plan-before-editing",
+      "content": "# Plan Architecture Before Editing Policy\n\n- Before modifying existing files or creating new components, produce a clear written execution plan.\n- The plan must explicitly enumerate:\n  1. Affected files and dependency downstream impacts.\n  2. Invariants, security boundaries, and potential error states.\n  3. Verification strategy (unit tests, Playwright checks, typecheck).\n- Only proceed with file edits after the plan is fully formulated.\n"
+    },
+    {
+      "slug": "no-mock-data-in-prod",
+      "content": "# No Mock Data in Production Policy\n\n- NEVER hardcode mock data arrays, placeholder users, or dummy metrics in production code paths.\n- All dynamic data MUST be backed by genuine database queries, API responses, or documented empty states.\n- If mock fixtures are required for local testing or Storybook, isolate them strictly inside `__tests__`, `*.test.ts`, or `fixtures/` directories.\n- Always provide accessible, styled empty states (e.g., \"No transactions yet\") rather than fallback mock lists.\n",
+      "globs": [
+        "**/src/**",
+        "!**/__tests__/**",
+        "!**/*.test.*"
+      ]
+    }
+  ],
+  "env": {
+    "TWENTY_FIRST_API_KEY": "21st.dev / Magic API Key for component access",
+    "RESEND_API_KEY": "Resend API Key (re_...)",
+    "VERCEL_TOKEN": "Vercel Personal Access Token"
+  },
+  "prompts": [
+    {
+      "title": "Waitlist Viral Referral & Email Strategy Plan",
+      "stage": "plan",
+      "prompt": "Design viral referral mechanisms (position bump per referral), double opt-in email flows, and craft a tactile obsidian marketing layout."
+    },
+    {
+      "title": "Scaffold Magic UI Landing & Resend Integration",
+      "stage": "build",
+      "prompt": "Construct responsive hero section with Magic UI components, integrate Resend email delivery with DKIM verification, and add bot honeypot protection."
+    },
+    {
+      "title": "Deliverability, Bot Abuse & Lighthouse Audit",
+      "stage": "audit",
+      "prompt": "Test email deliverability with spam checkers, simulate bot referral spam to verify rate limiters, and audit mobile Lighthouse performance."
+    }
+  ],
+  "envHints": {
+    "TWENTY_FIRST_API_KEY": "Generate API key at https://21st.dev/account/api-keys",
+    "RESEND_API_KEY": "Create API key at https://resend.com/api-keys",
+    "VERCEL_TOKEN": "Create personal token at https://vercel.com/account/tokens"
+  }
+}

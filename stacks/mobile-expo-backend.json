@@ -1,0 +1,117 @@
+{
+  "name": "Mobile / Expo App Backend",
+  "slug": "mobile-expo-backend",
+  "version": "1.0.0",
+  "description": "Production mobile backend with Supabase auth/storage, Upstash Redis rate limiting, and strict API validation.",
+  "mcps": {
+    "supabase": {
+      "type": "local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@supabase/mcp-server-supabase@latest"
+      ],
+      "env": {
+        "SUPABASE_ACCESS_TOKEN": "{env:SUPABASE_ACCESS_TOKEN}"
+      }
+    },
+    "upstash": {
+      "type": "local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@upstash/mcp-server@latest"
+      ],
+      "env": {
+        "UPSTASH_EMAIL": "{env:UPSTASH_EMAIL}",
+        "UPSTASH_API_KEY": "{env:UPSTASH_API_KEY}"
+      }
+    },
+    "sentry": {
+      "type": "local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@sentry/mcp-server@latest"
+      ],
+      "env": {
+        "SENTRY_AUTH_TOKEN": "{env:SENTRY_AUTH_TOKEN}"
+      }
+    }
+  },
+  "skills": [
+    {
+      "slug": "strict-zod-api",
+      "content": "---\nname: strict-zod-api\ndescription: Strict contract-first API development using Zod schemas and inferred TypeScript types\n---\n\n# Strict Zod API Contracts\n\n## Guidelines\n1. **Single Source of Truth**: Define request payloads and response contracts as Zod schemas. Infer static types via `z.infer<typeof Schema>`.\n2. **Never Cast With `as`**: Parse or safeParse incoming untrusted data. Handle validation issues before domain logic runs.\n3. **Consistent Error Envelopes**: Return structured error arrays with `issues: [{ path, message }]` on 400 Bad Request.\n4. **Strict Object Shapes**: Prefer `.strict()` or `.strip()` to eliminate unexpected payload properties.\n"
+    },
+    {
+      "slug": "rate-limit-and-bot-protection",
+      "content": "---\nname: rate-limit-and-bot-protection\ndescription: Defense against bot scraping, API abuse, and runaway LLM billing loops\n---\n\n# Rate Limiting & Bot Protection\n\n## Defense Gates\n1. **IP & User Sliding Windows**: Enforce tier-specific rate limits on every unauthenticated or public endpoint using Upstash Redis or in-memory token buckets.\n2. **Cost-Aware AI Budgeting**: Cap per-user daily token allocations on all LLM proxy routes. Return 429 when budget is exhausted.\n3. **Bot Detection Headers**: Inspect User-Agent, referer, and IP reputation. Block known scrapers and automation tools on high-value endpoints.\n4. **Honeypot Fields on Forms**: Include invisible honeypot form fields to trap naive submission bots without impacting accessibility.\n"
+    },
+    {
+      "slug": "structured-observability",
+      "content": "---\nname: structured-observability\ndescription: Production observability patterns featuring health endpoints, JSON logging, and scrubbed boundaries\n---\n\n# Structured Observability & Error Boundaries\n\n## Standards\n1. **Deterministic /api/health**: Expose an unauthenticated health check endpoint verifying database connectivity, cache response, and dependency latency. Return 200 OK with uptime timestamp.\n2. **Structured JSON Logs**: Format all server logs as JSON with standard fields (`timestamp`, `level`, `service`, `traceId`, `message`).\n3. **PII & Secret Scrubbing**: Redact authorization headers, passwords, credit cards, and personal identifiers before dispatching telemetry to Sentry or stdout.\n4. **React Error Boundaries**: Wrap every major layout segment in an Error Boundary with user-friendly retry buttons rather than letting unhandled crashes produce white screens.\n"
+    }
+  ],
+  "rules": [
+    {
+      "slug": "typescript-strict",
+      "content": "# TypeScript Strict Guardrails\n\n- Enable `strict: true` and `noUncheckedIndexedAccess: true` in tsconfig.\n- Never use `any`. Use `unknown` for unverified data and narrow with Zod or type guards.\n- Avoid non-null assertions (`!`). Prefer explicit null checks or fallback defaults.\n- Type all exported function signatures and public API return values.\n",
+      "globs": [
+        "**/*.ts",
+        "**/*.tsx"
+      ]
+    },
+    {
+      "slug": "no-secret-leaks",
+      "content": "# Zero Secret Leaks Policy\n\n- NEVER hardcode API keys, personal access tokens, or private keys in source files or config.\n- Always reference secrets via environment variables (`process.env` or `${VAR}` in configs).\n- Document all required environment variables in `.env.example` with descriptive placeholder comments.\n- Verify that secret tokens (e.g. `sk-`, `ghp_`, `AKIA`) are never committed to git history.\n"
+    },
+    {
+      "slug": "no-idors-or-unvalidated-inputs",
+      "content": "# Prevent IDORs & Unvalidated Inputs Policy\n\n- Every public API endpoint and Server Action must validate its payload against a strict Zod schema before processing.\n- NEVER query the database with a user-supplied ID without verifying that the authenticated user owns or has access to that record.\n- Do not expose internal sequential database IDs; prefer UUIDv4 or prefixed nanoids (e.g. `usr_123`, `org_456`).\n- Test authorization boundaries: verify that user A cannot view, edit, or delete user B's resources even with knowledge of the resource ID.\n",
+      "globs": [
+        "**/api/**",
+        "**/actions/**",
+        "**/server/**"
+      ]
+    },
+    {
+      "slug": "no-mock-data-in-prod",
+      "content": "# No Mock Data in Production Policy\n\n- NEVER hardcode mock data arrays, placeholder users, or dummy metrics in production code paths.\n- All dynamic data MUST be backed by genuine database queries, API responses, or documented empty states.\n- If mock fixtures are required for local testing or Storybook, isolate them strictly inside `__tests__`, `*.test.ts`, or `fixtures/` directories.\n- Always provide accessible, styled empty states (e.g., \"No transactions yet\") rather than fallback mock lists.\n",
+      "globs": [
+        "**/src/**",
+        "!**/__tests__/**",
+        "!**/*.test.*"
+      ]
+    }
+  ],
+  "env": {
+    "SUPABASE_ACCESS_TOKEN": "Supabase Personal Access Token",
+    "UPSTASH_EMAIL": "Upstash account email address",
+    "UPSTASH_API_KEY": "Upstash API management key",
+    "SENTRY_AUTH_TOKEN": "Sentry Auth Token with project read scope"
+  },
+  "prompts": [
+    {
+      "title": "Mobile API Endpoints & Auth Architecture Plan",
+      "stage": "plan",
+      "prompt": "Map Expo mobile client auth token refresh cycles, push notification data schemas, and define rate limit quotas per device ID before writing endpoints."
+    },
+    {
+      "title": "Implement Edge Handlers & Upstash Redis Limiting",
+      "stage": "build",
+      "prompt": "Build lightweight Edge API routes with strict Zod parsing, Upstash Redis sliding window rate limits, and Supabase RLS security."
+    },
+    {
+      "title": "Mobile Latency, Push Token & Security Audit",
+      "stage": "audit",
+      "prompt": "Simulate mobile network throttling, audit push token storage encryption, and verify all endpoints return standardized error envelopes."
+    }
+  ],
+  "envHints": {
+    "SUPABASE_ACCESS_TOKEN": "Get token at https://supabase.com/dashboard/account/tokens",
+    "UPSTASH_EMAIL": "Your email used on https://console.upstash.com",
+    "UPSTASH_API_KEY": "Obtain management key from https://console.upstash.com/account/api",
+    "SENTRY_AUTH_TOKEN": "Create auth token at https://sentry.io/settings/account/api/auth-tokens/"
+  }
+}

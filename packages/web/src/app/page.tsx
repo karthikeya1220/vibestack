@@ -51,6 +51,18 @@ export default function StackComposerPage() {
   const [publishLoading, setPublishLoading] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
 
+  // 4-Step Checklist completion states
+  const [checkedSteps, setCheckedSteps] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: false,
+    4: false,
+  });
+
+  const toggleChecklistStep = (step: number) => {
+    setCheckedSteps((prev) => ({ ...prev, [step]: !prev[step] }));
+  };
+
   const applyPreset = (preset: Preset) => {
     setName(preset.name);
     setSlug(preset.slug);
@@ -61,27 +73,6 @@ export default function StackComposerPage() {
     setSelectedRules(preset.rules);
     setSimulateUnsafe(false);
     setWizardGoal(preset.id);
-  };
-
-  const wizardPreset = STARTER_PRESETS.find((p) => p.id === wizardGoal) ?? STARTER_PRESETS[0]!;
-  const wizardCommand = `vibe add http://localhost:3000/api/stacks/${wizardPreset.slug} --env ${wizardIde} --strict`;
-
-  const toggleMcp = (id: string) => {
-    setSelectedMcps((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
-  };
-
-  const toggleSkill = (id: string) => {
-    setSelectedSkills((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
-  };
-
-  const toggleRule = (id: string) => {
-    setSelectedRules((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
   };
 
   const activePreset = STARTER_PRESETS.find((p) => p.slug === slug || p.id === wizardGoal);
@@ -119,9 +110,43 @@ export default function StackComposerPage() {
       return "# No environment variables required for this bundle.";
     }
     return entries
-      .map(([key, desc]) => `# ${desc}\n${key}=your_${key.toLowerCase()}_here`)
+      .map(([key, desc]) => {
+        const hint = manifest.envHints[key];
+        const hintComment = hint ? `\n# Hint: ${hint}` : "";
+        return `# ${desc}${hintComment}\n${key}=your_${key.toLowerCase()}_here`;
+      })
       .join("\n\n");
-  }, [manifest.env]);
+  }, [manifest.env, manifest.envHints]);
+
+  // Conflict Detection
+  const conflicts = useMemo(() => {
+    const warnings: string[] = [];
+    if (selectedMcps.includes("supabase") && selectedMcps.includes("postgres")) {
+      warnings.push("Both Supabase and Native Postgres MCPs are selected. This may duplicate database inspection tools.");
+    }
+    if (selectedMcps.length >= 5) {
+      warnings.push(`Heavy Context Load: ${selectedMcps.length} active MCP servers consume ~${(selectedMcps.length * 2500).toLocaleString()} tokens of system prompt context.`);
+    }
+    return warnings;
+  }, [selectedMcps]);
+
+  const toggleMcp = (id: string) => {
+    setSelectedMcps((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  const toggleSkill = (id: string) => {
+    setSelectedSkills((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  const toggleRule = (id: string) => {
+    setSelectedRules((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
 
   const copyToClipboard = async (text: string, key: string) => {
     try {
@@ -172,21 +197,18 @@ export default function StackComposerPage() {
       setVersion(imported.version);
       setDescription(imported.description);
 
-      // Select any matching MCPs in catalog or keep them selected
       const importedMcpKeys = Object.keys(imported.mcps);
       const matchedMcpIds = CATALOG_MCPS.filter((m) => importedMcpKeys.includes(m.id)).map(
         (m) => m.id,
       );
       if (matchedMcpIds.length > 0) setSelectedMcps(matchedMcpIds);
 
-      // Match skills by slug
       const importedSkillSlugs = imported.skills.map((s) => s.slug);
       const matchedSkillIds = CATALOG_SKILLS.filter((s) =>
         importedSkillSlugs.includes(s.skill.slug),
       ).map((s) => s.id);
       if (matchedSkillIds.length > 0) setSelectedSkills(matchedSkillIds);
 
-      // Match rules by slug
       const importedRuleSlugs = imported.rules.map((r) => r.slug);
       const matchedRuleIds = CATALOG_RULES.filter((r) =>
         importedRuleSlugs.includes(r.rule.slug),
@@ -280,13 +302,13 @@ export default function StackComposerPage() {
         return {
           pill: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
           bar: "bg-emerald-500",
-          label: "Optimal",
+          label: "Optimal Budget",
         };
       case "heavy":
         return {
           pill: "bg-amber-500/10 text-amber-400 border-amber-500/30",
           bar: "bg-amber-500",
-          label: "Heavy",
+          label: "Heavy Context",
         };
       case "overloaded":
       default:
@@ -298,23 +320,25 @@ export default function StackComposerPage() {
     }
   };
 
+  const liveCliCommand = `vibe add http://localhost:3000/api/stacks/${slug || "custom-stack"} --env ${wizardIde} --strict`;
+
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
-      {/* Top Navigation Bar */}
-      <header className="border-b border-zinc-800/80 bg-zinc-900/60 backdrop-blur sticky top-0 z-30 px-6 py-3.5 flex items-center justify-between">
+    <div className="min-h-screen text-zinc-100 flex flex-col pb-28">
+      {/* Top Mission Control Header */}
+      <header className="border-b border-white/10 bg-zinc-950/80 backdrop-blur-md sticky top-0 z-30 px-6 py-3.5 flex items-center justify-between shadow-2xl">
         <div className="flex items-center gap-3">
-          <div className="h-8 w-8 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center font-mono font-bold text-emerald-400 text-lg">
+          <div className="h-8 w-8 rounded-lg bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center font-mono font-bold text-emerald-400 text-lg shadow-inner">
             ⚡
           </div>
           <div>
             <div className="flex items-center gap-2">
               <span className="font-bold tracking-tight text-white text-base">VibeStack</span>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 border border-zinc-700/60 font-mono">
-                Web Hub & Composer
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-950/60 text-emerald-300 border border-emerald-500/30 font-telemetry">
+                Mission Control
               </span>
             </div>
             <p className="text-xs text-zinc-400 hidden sm:block">
-              Multi-agent bundle composer with deterministic readiness audit
+              Tactile launchpad for amateur-proof agentic web applications
             </p>
           </div>
         </div>
@@ -324,53 +348,86 @@ export default function StackComposerPage() {
             href="/explore"
             className="text-xs font-medium text-emerald-400 hover:text-emerald-300 px-3 py-1.5 rounded-lg bg-emerald-950/20 hover:bg-emerald-950/40 border border-emerald-500/30 transition flex items-center gap-1.5"
           >
-            <span>🌐</span> Explore Registry
+            <span>🌐</span> Registry
           </Link>
           <button
             onClick={() => setIsImportModalOpen(true)}
-            className="text-xs font-medium text-zinc-200 hover:text-white px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 transition flex items-center gap-1.5"
+            className="text-xs font-medium text-zinc-200 hover:text-white px-3 py-1.5 rounded-lg bg-zinc-900/80 hover:bg-zinc-800 border border-white/10 transition flex items-center gap-1.5"
           >
-            <span>🐙</span> Import from GitHub
+            <span>🐙</span> Import GitHub
           </button>
-          <span className="text-xs font-mono text-zinc-400 hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-zinc-900 border border-zinc-800">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-            Linter v0.1.0 Active
+          <span className="text-xs font-telemetry text-zinc-400 hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-zinc-900/80 border border-white/10">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+            Linter 100/A Active
           </span>
         </div>
       </header>
 
+      {/* 4-Step Interactive Pipeline Progress Banner */}
+      <section className="border-b border-white/5 bg-zinc-950/60 px-6 py-2.5">
+        <div className="max-w-[1700px] mx-auto flex flex-wrap items-center justify-between gap-4 font-telemetry text-xs">
+          <div className="flex items-center gap-2 text-emerald-400 font-semibold">
+            <span className="h-5 w-5 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-[10px]">
+              01
+            </span>
+            <span>Choose Goal</span>
+          </div>
+          <span className="text-zinc-600 hidden sm:inline">→</span>
+          <div className="flex items-center gap-2 text-zinc-300">
+            <span className="h-5 w-5 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center text-[10px] text-zinc-400">
+              02
+            </span>
+            <span>Tune Stack & Context</span>
+          </div>
+          <span className="text-zinc-600 hidden sm:inline">→</span>
+          <div className="flex items-center gap-2 text-zinc-300">
+            <span className="h-5 w-5 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center text-[10px] text-zinc-400">
+              03
+            </span>
+            <span>Security Audit</span>
+          </div>
+          <span className="text-zinc-600 hidden sm:inline">→</span>
+          <div className="flex items-center gap-2 text-zinc-400">
+            <span className="h-5 w-5 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center text-[10px]">
+              04
+            </span>
+            <span>Ship via CLI</span>
+          </div>
+        </div>
+      </section>
+
       {/* Main Workbench Layout */}
       <main className="flex-1 max-w-[1700px] w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Goal-Based Stack Wizard Banner */}
-        <section className="lg:col-span-12 p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-zinc-900 via-zinc-900/90 to-zinc-950 border border-zinc-800 shadow-2xl space-y-5">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-zinc-800/80 pb-4">
+        <section className="lg:col-span-12 p-5 sm:p-6 rounded-2xl tactile-card border border-white/10 space-y-5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-white/5 pb-4">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <span className="text-xl">🎯</span>
                 <h1 className="text-base sm:text-lg font-bold text-white tracking-tight">
-                  Goal-Based Stack Wizard
+                  Tactile Stack Wizard
                 </h1>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  Amateur-Proof
+                <span className="text-[10px] font-telemetry px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                  Amateur Rescue Protocol
                 </span>
               </div>
               <p className="text-xs text-zinc-400 mt-1">
-                Select what you&apos;re building and your target IDE to generate an instant, 100/100 Grade A production stack.
+                Select your application target and preferred IDE to configure a calibrated, zero-bloat stack.
               </p>
             </div>
-            <div className="text-xs font-mono text-zinc-400 flex items-center gap-2">
+            <div className="text-xs font-telemetry text-zinc-400 flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span>Auto-Configured for Multi-Agent Workflows</span>
+              <span>100/100 Grade A Guaranteed</span>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            {/* Step 1: What are you building? */}
-            <div className="lg:col-span-5 space-y-2.5 flex flex-col justify-between">
-              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-400 font-mono">
-                1. What are you building?
+            {/* Step 1: 6 Outcome-Based Presets */}
+            <div className="lg:col-span-6 space-y-2.5 flex flex-col justify-between">
+              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-400 font-telemetry">
+                01. Outcome-Based Presets (6 Available)
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 {STARTER_PRESETS.map((preset) => {
                   const isSelected = wizardGoal === preset.id;
                   return (
@@ -382,8 +439,8 @@ export default function StackComposerPage() {
                       }}
                       className={`text-left p-3 rounded-xl border transition flex flex-col justify-between ${
                         isSelected
-                          ? "bg-emerald-950/30 border-emerald-500/50 text-white shadow-md shadow-emerald-950/30"
-                          : "bg-zinc-950/60 border-zinc-800/80 hover:border-zinc-700 text-zinc-300"
+                          ? "bg-emerald-950/30 border-emerald-500/60 text-white shadow-lg shadow-emerald-950/40"
+                          : "tactile-card border-white/5 hover:border-white/20 text-zinc-300"
                       }`}
                     >
                       <div>
@@ -392,8 +449,9 @@ export default function StackComposerPage() {
                           {preset.description}
                         </div>
                       </div>
-                      <div className="mt-2 text-[10px] text-emerald-400 font-mono">
-                        {preset.mcps.length} MCPs • Grade A
+                      <div className="mt-2.5 pt-2 border-t border-white/5 text-[10px] text-emerald-400 font-telemetry flex items-center justify-between">
+                        <span>{preset.mcps.length} MCPs</span>
+                        <span className="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300">Grade A</span>
                       </div>
                     </button>
                   );
@@ -403,8 +461,8 @@ export default function StackComposerPage() {
 
             {/* Step 2: Target IDE */}
             <div className="lg:col-span-3 space-y-2.5 flex flex-col justify-between">
-              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-400 font-mono">
-                2. Target IDE
+              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-400 font-telemetry">
+                02. Target IDE Environment
               </div>
               <div className="grid grid-cols-3 lg:grid-cols-1 gap-2 flex-1">
                 {(
@@ -421,15 +479,15 @@ export default function StackComposerPage() {
                       onClick={() => setWizardIde(ide.id)}
                       className={`text-left p-3 rounded-xl border transition flex items-center justify-between ${
                         isSelected
-                          ? "bg-emerald-950/30 border-emerald-500/50 text-white"
-                          : "bg-zinc-950/60 border-zinc-800/80 hover:border-zinc-700 text-zinc-300"
+                          ? "bg-emerald-950/30 border-emerald-500/60 text-white shadow-md shadow-emerald-950/30"
+                          : "tactile-card border-white/5 hover:border-white/20 text-zinc-300"
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
                         <span className="text-base">{ide.icon}</span>
                         <div>
                           <div className="font-bold text-xs">{ide.label}</div>
-                          <div className="text-[10px] font-mono text-zinc-500">{ide.desc}</div>
+                          <div className="text-[10px] font-telemetry text-zinc-400">{ide.desc}</div>
                         </div>
                       </div>
                       {isSelected && <span className="text-emerald-400 text-xs font-bold">✔</span>}
@@ -439,38 +497,59 @@ export default function StackComposerPage() {
               </div>
             </div>
 
-            {/* Step 3: Exact 1-Command Install */}
-            <div className="lg:col-span-4 p-4 rounded-xl bg-zinc-950 border border-zinc-800 flex flex-col justify-between gap-3">
+            {/* Step 3: 4-Step Launch Checklist */}
+            <div className="lg:col-span-3 p-4 rounded-xl tactile-card border border-white/10 flex flex-col justify-between gap-3">
               <div>
-                <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-zinc-400 font-mono">
-                  <span>3. 1-Command CLI Install</span>
+                <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-zinc-300 font-telemetry">
+                  <span>03. Launch Checklist</span>
                   <span className="text-[10px] text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
-                    Strict Ready
+                    {Object.values(checkedSteps).filter(Boolean).length}/4 Done
                   </span>
                 </div>
                 <p className="text-[11px] text-zinc-400 mt-1">
-                  Run this in your project terminal to install <span className="text-white font-medium">{wizardPreset.name}</span> directly into <span className="text-white font-medium capitalize">{wizardIde}</span>.
+                  Amateur-proof operational checklist to guarantee zero launch failures:
                 </p>
               </div>
 
-              <div className="p-2.5 rounded-lg bg-zinc-900 border border-zinc-800 font-mono text-xs text-emerald-400 break-all leading-relaxed">
-                <code>{wizardCommand}</code>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => copyToClipboard(wizardCommand, "wizard-cmd")}
-                  className="flex-1 py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5"
-                >
-                  <span>{copiedKey === "wizard-cmd" ? "✔" : "📋"}</span>
-                  <span>{copiedKey === "wizard-cmd" ? "Copied Command!" : "Copy Install Command"}</span>
-                </button>
-                <button
-                  onClick={() => applyPreset(wizardPreset)}
-                  className="py-2 px-3 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-medium border border-zinc-700 transition"
-                >
-                  Apply Preset
-                </button>
+              <div className="space-y-2">
+                {[
+                  {
+                    step: 1,
+                    title: "1. vibe add",
+                    detail: "Sync MCPs and skills into IDE",
+                  },
+                  {
+                    step: 2,
+                    title: "2. Fill .env.local",
+                    detail: "Use direct vendor console links",
+                  },
+                  {
+                    step: 3,
+                    title: "3. vibe doctor",
+                    detail: "Verify binary paths & auth tokens",
+                  },
+                  {
+                    step: 4,
+                    title: "4. Run Prompt #1",
+                    detail: "Kick off architecture plan",
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.step}
+                    onClick={() => toggleChecklistStep(item.step)}
+                    className={`p-2 rounded-lg border text-xs cursor-pointer transition flex items-center justify-between ${
+                      checkedSteps[item.step]
+                        ? "bg-emerald-950/30 border-emerald-500/40 text-emerald-200"
+                        : "bg-zinc-950/60 border-white/5 hover:border-white/15 text-zinc-300"
+                    }`}
+                  >
+                    <div>
+                      <div className="font-semibold text-[11px]">{item.title}</div>
+                      <div className="text-[10px] text-zinc-400">{item.detail}</div>
+                    </div>
+                    <span className="text-xs">{checkedSteps[item.step] ? "✅" : "⚪"}</span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
@@ -480,93 +559,49 @@ export default function StackComposerPage() {
         {/* LEFT COLUMN: Metadata, Presets & Building Blocks (Col 1-7)        */}
         {/* ================================================================= */}
         <section className="lg:col-span-7 flex flex-col gap-6">
-          {/* Preset Selector */}
-          <div className="p-4 rounded-xl bg-zinc-900/70 border border-zinc-800">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                1-Click Starter Presets
-              </h2>
-              <span className="text-xs text-zinc-500">Pick a production baseline</span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-              {STARTER_PRESETS.map((preset) => {
-                const isActive =
-                  name === preset.name &&
-                  selectedMcps.length === preset.mcps.length &&
-                  selectedSkills.length === preset.skills.length &&
-                  selectedRules.length === preset.rules.length;
-                return (
-                  <button
-                    key={preset.id}
-                    onClick={() => applyPreset(preset)}
-                    className={`text-left p-3 rounded-lg border transition flex flex-col justify-between ${
-                      isActive
-                        ? "bg-emerald-950/20 border-emerald-500/40 text-emerald-200 shadow-sm"
-                        : "bg-zinc-950/50 border-zinc-800 hover:border-zinc-700 text-zinc-300"
-                    }`}
-                  >
-                    <div>
-                      <div className="font-semibold text-xs leading-snug">{preset.name}</div>
-                      <div className="text-[11px] text-zinc-400 mt-1 line-clamp-2 leading-relaxed">
-                        {preset.description}
-                      </div>
-                    </div>
-                    <div className="mt-2.5 flex items-center gap-1.5 text-[10px] text-zinc-500 font-mono">
-                      <span>{preset.mcps.length} MCPs</span>
-                      <span>•</span>
-                      <span>{preset.skills.length} Skills</span>
-                      <span>•</span>
-                      <span>{preset.rules.length} Rules</span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Stack Metadata Card */}
-          <div className="p-4 rounded-xl bg-zinc-900/70 border border-zinc-800">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-3">
+          {/* Stack Manifest Metadata Card */}
+          <div className="p-4 rounded-xl tactile-card border border-white/10">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-300 font-telemetry mb-3">
               Stack Manifest Metadata
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-zinc-400 mb-1 font-mono">Name</label>
+                <label className="block text-xs text-zinc-400 mb-1 font-telemetry">Name</label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-200 focus:outline-none focus:border-emerald-500/50"
+                  className="w-full px-3 py-1.5 text-xs rounded-lg bg-zinc-950/80 border border-white/10 text-zinc-200 focus:outline-none focus:border-emerald-500/50"
                   placeholder="e.g. Acme Production Stack"
                 />
               </div>
               <div>
-                <label className="block text-xs text-zinc-400 mb-1 font-mono">Slug (kebab-case)</label>
+                <label className="block text-xs text-zinc-400 mb-1 font-telemetry">Slug (kebab-case)</label>
                 <input
                   type="text"
                   value={slug}
                   onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
-                  className="w-full px-3 py-1.5 text-xs rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-zinc-200 focus:outline-none focus:border-emerald-500/50"
+                  className="w-full px-3 py-1.5 text-xs rounded-lg bg-zinc-950/80 border border-white/10 font-telemetry text-zinc-200 focus:outline-none focus:border-emerald-500/50"
                   placeholder="e.g. acme-prod-stack"
                 />
               </div>
               <div>
-                <label className="block text-xs text-zinc-400 mb-1 font-mono">Version (semver)</label>
+                <label className="block text-xs text-zinc-400 mb-1 font-telemetry">Version (semver)</label>
                 <input
                   type="text"
                   value={version}
                   onChange={(e) => setVersion(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-zinc-200 focus:outline-none focus:border-emerald-500/50"
+                  className="w-full px-3 py-1.5 text-xs rounded-lg bg-zinc-950/80 border border-white/10 font-telemetry text-zinc-200 focus:outline-none focus:border-emerald-500/50"
                   placeholder="1.0.0"
                 />
               </div>
               <div>
-                <label className="block text-xs text-zinc-400 mb-1 font-mono">Description</label>
+                <label className="block text-xs text-zinc-400 mb-1 font-telemetry">Description</label>
                 <input
                   type="text"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-200 focus:outline-none focus:border-emerald-500/50"
+                  className="w-full px-3 py-1.5 text-xs rounded-lg bg-zinc-950/80 border border-white/10 text-zinc-200 focus:outline-none focus:border-emerald-500/50"
                   placeholder="Short overview of stack purpose"
                 />
               </div>
@@ -574,7 +609,7 @@ export default function StackComposerPage() {
           </div>
 
           {/* Catalog Filter Tabs */}
-          <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
+          <div className="flex items-center justify-between border-b border-white/10 pb-2">
             <div className="flex items-center gap-1.5">
               {(
                 [
@@ -589,7 +624,7 @@ export default function StackComposerPage() {
                   onClick={() => setActiveTab(tab.id)}
                   className={`text-xs px-3 py-1.5 rounded-lg transition font-medium ${
                     activeTab === tab.id
-                      ? "bg-zinc-800 text-white"
+                      ? "bg-zinc-800 text-white border border-white/10"
                       : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900"
                   }`}
                 >
@@ -598,22 +633,22 @@ export default function StackComposerPage() {
               ))}
             </div>
 
-            <div className="text-xs text-zinc-500 font-mono">
+            <div className="text-xs text-zinc-400 font-telemetry">
               {selectedMcps.length + selectedSkills.length + selectedRules.length} Selected
             </div>
           </div>
 
           {/* Catalog Items Sections */}
           <div className="space-y-6">
-            {/* Section 1: MCP Servers */}
+            {/* Section 1: MCP Servers (12) */}
             {(activeTab === "all" || activeTab === "mcps") && (
               <div>
                 <div className="flex items-center justify-between mb-2.5">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5 font-telemetry">
                     <span>🔌</span> MCP Servers ({CATALOG_MCPS.length})
                   </h3>
-                  <span className="text-[11px] text-zinc-500">
-                    Standardized Model Context Protocol daemons
+                  <span className="text-[11px] text-zinc-500 font-telemetry">
+                    Standardized Model Context Protocol daemons (~2.5k tokens each)
                   </span>
                 </div>
                 <div className="grid grid-cols-1 gap-2.5">
@@ -625,8 +660,8 @@ export default function StackComposerPage() {
                         key={item.id}
                         className={`p-3.5 rounded-xl border transition flex items-start justify-between gap-4 ${
                           isSelected
-                            ? "bg-zinc-900/90 border-emerald-500/40"
-                            : "bg-zinc-900/40 border-zinc-800/80 hover:border-zinc-700"
+                            ? "bg-zinc-900/90 border-emerald-500/50 shadow-md shadow-emerald-950/20"
+                            : "tactile-card border-white/5 hover:border-white/15"
                         }`}
                       >
                         <div className="flex items-start gap-3 flex-1">
@@ -639,47 +674,42 @@ export default function StackComposerPage() {
                           <div className="flex-1">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-semibold text-xs text-zinc-100">{item.name}</span>
-                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700/60">
+                              <span className="font-telemetry text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-white/5">
                                 {item.id}
                               </span>
-                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-zinc-800/80 text-zinc-400">
-                                {item.server.type}
+                              <span className="font-telemetry text-[10px] px-2 py-0.5 rounded bg-blue-500/10 text-blue-300 border border-blue-500/20">
+                                {item.tokenWeight ?? "~2,500 tokens"}
                               </span>
                             </div>
-                            <p className="text-xs text-zinc-400 mt-1">{item.description}</p>
+                            <p className="text-xs text-zinc-300 mt-1">{item.description}</p>
+
+                            {/* Impact Pill */}
+                            {item.prevents && (
+                              <div className="mt-2 text-[11px] text-emerald-300 bg-emerald-950/40 border border-emerald-500/30 px-2 py-0.5 rounded-md inline-flex items-center gap-1.5">
+                                <span className="font-semibold">Prevents:</span> {item.prevents}
+                              </div>
+                            )}
 
                             {/* Required Env Vars */}
                             {envKeys.length > 0 && (
                               <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-                                <span className="text-[10px] text-zinc-500 font-mono">Requires:</span>
+                                <span className="text-[10px] text-zinc-400 font-telemetry">Requires:</span>
                                 {envKeys.map((envKey) => (
                                   <span
                                     key={envKey}
-                                    className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20"
+                                    className="font-telemetry text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20"
                                   >
                                     ${`{${envKey}}`}
                                   </span>
                                 ))}
                               </div>
                             )}
-
-                            {/* Tags */}
-                            <div className="mt-2 flex items-center gap-1 flex-wrap">
-                              {item.tags.map((tag) => (
-                                <span
-                                  key={tag}
-                                  className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-800/50 text-zinc-500"
-                                >
-                                  #{tag}
-                                </span>
-                              ))}
-                            </div>
                           </div>
                         </div>
 
                         <button
                           onClick={() => setInspectItem(item)}
-                          className="text-xs px-2.5 py-1 rounded-lg bg-zinc-800/80 hover:bg-zinc-800 text-zinc-300 border border-zinc-700/50 transition flex items-center gap-1 shrink-0"
+                          className="text-xs px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 transition flex items-center gap-1 shrink-0 font-telemetry"
                         >
                           <span>🔍</span> Inspect
                         </button>
@@ -690,15 +720,15 @@ export default function StackComposerPage() {
               </div>
             )}
 
-            {/* Section 2: Agent Skills */}
+            {/* Section 2: Agent Skills (12) */}
             {(activeTab === "all" || activeTab === "skills") && (
               <div>
                 <div className="flex items-center justify-between mb-2.5">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
-                    <span>🧠</span> Agent Skills ({CATALOG_SKILLS.length})
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-blue-400 flex items-center gap-1.5 font-telemetry">
+                    <span>🧠</span> On-Demand Skills ({CATALOG_SKILLS.length})
                   </h3>
-                  <span className="text-[11px] text-zinc-500">
-                    Portable prompt specifications with SKILL.md frontmatter
+                  <span className="text-[11px] text-emerald-400 font-telemetry">
+                    0 context bloat until invoked
                   </span>
                 </div>
                 <div className="grid grid-cols-1 gap-2.5">
@@ -709,8 +739,8 @@ export default function StackComposerPage() {
                         key={item.id}
                         className={`p-3.5 rounded-xl border transition flex items-start justify-between gap-4 ${
                           isSelected
-                            ? "bg-zinc-900/90 border-blue-500/40"
-                            : "bg-zinc-900/40 border-zinc-800/80 hover:border-zinc-700"
+                            ? "bg-zinc-900/90 border-blue-500/50 shadow-md shadow-blue-950/20"
+                            : "tactile-card border-white/5 hover:border-white/15"
                         }`}
                       >
                         <div className="flex items-start gap-3 flex-1">
@@ -723,29 +753,29 @@ export default function StackComposerPage() {
                           <div className="flex-1">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-semibold text-xs text-zinc-100">{item.name}</span>
-                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700/60">
+                              <span className="font-telemetry text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-white/5">
                                 {item.skill.slug}
                               </span>
+                              <span className="font-telemetry text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                                0 tokens · On-Demand
+                              </span>
                             </div>
-                            <p className="text-xs text-zinc-400 mt-1">{item.description}</p>
-                            <div className="mt-2 flex items-center gap-1 flex-wrap">
-                              {item.tags.map((tag) => (
-                                <span
-                                  key={tag}
-                                  className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-800/50 text-zinc-500"
-                                >
-                                  #{tag}
-                                </span>
-                              ))}
-                            </div>
+                            <p className="text-xs text-zinc-300 mt-1">{item.description}</p>
+
+                            {/* Impact Pill */}
+                            {item.prevents && (
+                              <div className="mt-2 text-[11px] text-blue-300 bg-blue-950/40 border border-blue-500/30 px-2 py-0.5 rounded-md inline-flex items-center gap-1.5">
+                                <span className="font-semibold">Prevents:</span> {item.prevents}
+                              </div>
+                            )}
                           </div>
                         </div>
 
                         <button
                           onClick={() => setInspectItem(item)}
-                          className="text-xs px-2.5 py-1 rounded-lg bg-zinc-800/80 hover:bg-zinc-800 text-zinc-300 border border-zinc-700/50 transition flex items-center gap-1 shrink-0"
+                          className="text-xs px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 transition flex items-center gap-1 shrink-0 font-telemetry"
                         >
-                          <span>🔍</span> Inspect
+                          <span>🔍</span> Inspect & Diff
                         </button>
                       </div>
                     );
@@ -754,15 +784,15 @@ export default function StackComposerPage() {
               </div>
             )}
 
-            {/* Section 3: Engineering Rules */}
+            {/* Section 3: Engineering Rules (6) */}
             {(activeTab === "all" || activeTab === "rules") && (
               <div>
                 <div className="flex items-center justify-between mb-2.5">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-purple-400 flex items-center gap-1.5">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-purple-400 flex items-center gap-1.5 font-telemetry">
                     <span>🛡️</span> Engineering Rules ({CATALOG_RULES.length})
                   </h3>
-                  <span className="text-[11px] text-zinc-500">
-                    Synchronized rules across AGENTS.md and Cursor MDC
+                  <span className="text-[11px] text-zinc-500 font-telemetry">
+                    Synced across AGENTS.md and Cursor MDC
                   </span>
                 </div>
                 <div className="grid grid-cols-1 gap-2.5">
@@ -773,8 +803,8 @@ export default function StackComposerPage() {
                         key={item.id}
                         className={`p-3.5 rounded-xl border transition flex items-start justify-between gap-4 ${
                           isSelected
-                            ? "bg-zinc-900/90 border-purple-500/40"
-                            : "bg-zinc-900/40 border-zinc-800/80 hover:border-zinc-700"
+                            ? "bg-zinc-900/90 border-purple-500/50 shadow-md shadow-purple-950/20"
+                            : "tactile-card border-white/5 hover:border-white/15"
                         }`}
                       >
                         <div className="flex items-start gap-3 flex-1">
@@ -787,32 +817,29 @@ export default function StackComposerPage() {
                           <div className="flex-1">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-semibold text-xs text-zinc-100">{item.name}</span>
-                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700/60">
+                              <span className="font-telemetry text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-white/5">
                                 {item.rule.slug}
                               </span>
                               {item.rule.globs && (
-                                <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-300 border border-purple-500/20">
+                                <span className="font-telemetry text-[10px] px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-300 border border-purple-500/20">
                                   {item.rule.globs.join(", ")}
                                 </span>
                               )}
                             </div>
-                            <p className="text-xs text-zinc-400 mt-1">{item.description}</p>
-                            <div className="mt-2 flex items-center gap-1 flex-wrap">
-                              {item.tags.map((tag) => (
-                                <span
-                                  key={tag}
-                                  className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-800/50 text-zinc-500"
-                                >
-                                  #{tag}
-                                </span>
-                              ))}
-                            </div>
+                            <p className="text-xs text-zinc-300 mt-1">{item.description}</p>
+
+                            {/* Impact Pill */}
+                            {item.prevents && (
+                              <div className="mt-2 text-[11px] text-purple-300 bg-purple-950/40 border border-purple-500/30 px-2 py-0.5 rounded-md inline-flex items-center gap-1.5">
+                                <span className="font-semibold">Prevents:</span> {item.prevents}
+                              </div>
+                            )}
                           </div>
                         </div>
 
                         <button
                           onClick={() => setInspectItem(item)}
-                          className="text-xs px-2.5 py-1 rounded-lg bg-zinc-800/80 hover:bg-zinc-800 text-zinc-300 border border-zinc-700/50 transition flex items-center gap-1 shrink-0"
+                          className="text-xs px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 transition flex items-center gap-1 shrink-0 font-telemetry"
                         >
                           <span>🔍</span> Inspect
                         </button>
@@ -829,21 +856,35 @@ export default function StackComposerPage() {
         {/* RIGHT COLUMN: Live Audit & Bundle Export (Col 8-12)                */}
         {/* ================================================================= */}
         <section className="lg:col-span-5 flex flex-col gap-5">
+          {/* Stack Conflict Detector Banner */}
+          {conflicts.length > 0 && (
+            <div className="p-4 rounded-xl bg-amber-950/30 border border-amber-500/40 text-amber-200 text-xs space-y-2">
+              <div className="flex items-center gap-2 font-bold font-telemetry">
+                <span>⚠️</span> Stack Conflict Detector
+              </div>
+              <ul className="space-y-1 pl-4 list-disc text-[11px] leading-relaxed">
+                {conflicts.map((c, i) => (
+                  <li key={i}>{c}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* Production Readiness Audit Card */}
-          <div className="p-4 sm:p-5 rounded-xl bg-zinc-900/90 border border-zinc-800 shadow-xl flex flex-col gap-4">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+          <div className="p-4 sm:p-5 rounded-xl tactile-card border border-white/10 shadow-2xl flex flex-col gap-4">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-200 flex items-center gap-1.5 font-telemetry">
                   <span>🔬</span> Production Readiness Audit
                 </h2>
-                <p className="text-[11px] text-zinc-500 mt-0.5">
+                <p className="text-[11px] text-zinc-400 mt-0.5">
                   Live execution of 7 deterministic rules
                 </p>
               </div>
 
               {/* Status Pill */}
               <div
-                className={`text-xs font-bold px-2.5 py-1 rounded-md border font-mono ${
+                className={`text-xs font-bold px-2.5 py-1 rounded-md border font-telemetry ${
                   lintReport.passed
                     ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
                     : "bg-rose-500/10 text-rose-400 border-rose-500/30"
@@ -855,18 +896,18 @@ export default function StackComposerPage() {
 
             {/* Score & Grade Display */}
             <div className="grid grid-cols-2 gap-3 items-center">
-              <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 text-center">
-                <span className="text-[11px] uppercase tracking-wider text-zinc-500 font-mono block mb-1">
+              <div className="p-3 rounded-xl bg-zinc-950/80 border border-white/10 text-center">
+                <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-telemetry block mb-1">
                   Readiness Score
                 </span>
-                <div className="text-3xl font-black font-mono tracking-tight text-white">
+                <div className="text-3xl font-black font-telemetry tracking-tight text-white">
                   {lintReport.score}
                   <span className="text-sm font-normal text-zinc-500">/100</span>
                 </div>
               </div>
 
               <div
-                className={`p-3 rounded-xl border text-center font-mono ${gradeStyles(
+                className={`p-3 rounded-xl border text-center font-telemetry ${gradeStyles(
                   lintReport.grade,
                 )}`}
               >
@@ -878,9 +919,9 @@ export default function StackComposerPage() {
             </div>
 
             {/* Context Footprint Meter */}
-            <div className="p-3 rounded-xl bg-zinc-950/80 border border-zinc-800/80 space-y-2">
-              <div className="flex items-center justify-between text-xs font-mono">
-                <span className="text-zinc-400">Context Footprint</span>
+            <div className="p-3 rounded-xl bg-zinc-950/80 border border-white/10 space-y-2">
+              <div className="flex items-center justify-between text-xs font-telemetry">
+                <span className="text-zinc-400">Context Budget Meter</span>
                 <span
                   className={`text-[10px] uppercase px-2 py-0.5 rounded border font-semibold ${
                     budgetStyles(contextBudget.status).pill
@@ -897,17 +938,17 @@ export default function StackComposerPage() {
                   }}
                 />
               </div>
-              <div className="flex items-center justify-between text-[11px] text-zinc-400 font-mono">
+              <div className="flex items-center justify-between text-[11px] text-zinc-400 font-telemetry">
                 <span>~{contextBudget.estimatedTokens.toLocaleString()} tokens</span>
                 <span>{contextBudget.mcpCount} MCPs active</span>
               </div>
             </div>
 
             {/* Simulation Toggle */}
-            <div className="p-3 rounded-lg bg-zinc-950/80 border border-zinc-800 flex items-center justify-between">
+            <div className="p-3 rounded-lg bg-zinc-950/80 border border-white/10 flex items-center justify-between">
               <div>
                 <div className="text-xs font-medium text-zinc-200">Simulate Unsafe Config</div>
-                <div className="text-[11px] text-zinc-500">
+                <div className="text-[11px] text-zinc-400">
                   Injects plain http://, raw token, and destructive shell
                 </div>
               </div>
@@ -924,14 +965,14 @@ export default function StackComposerPage() {
 
             {/* Itemized Findings Table */}
             <div>
-              <div className="flex items-center justify-between text-xs text-zinc-400 mb-2 font-mono">
+              <div className="flex items-center justify-between text-xs text-zinc-400 mb-2 font-telemetry">
                 <span>Findings ({lintReport.findings.length})</span>
                 <button
                   onClick={() => setExplainLikeNew(!explainLikeNew)}
-                  className={`text-[11px] px-2 py-0.5 rounded border font-mono transition flex items-center gap-1 ${
+                  className={`text-[11px] px-2 py-0.5 rounded border font-telemetry transition flex items-center gap-1 ${
                     explainLikeNew
                       ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
-                      : "bg-zinc-800 text-zinc-400 border-zinc-700 hover:text-zinc-200"
+                      : "bg-zinc-800 text-zinc-400 border-white/10 hover:text-zinc-200"
                   }`}
                 >
                   <span>💡</span> Explain Like I&apos;m New: {explainLikeNew ? "ON" : "OFF"}
@@ -939,7 +980,7 @@ export default function StackComposerPage() {
               </div>
 
               {lintReport.findings.length === 0 ? (
-                <div className="p-3 rounded-lg bg-emerald-950/10 border border-emerald-500/20 text-xs text-emerald-300 flex items-center gap-2">
+                <div className="p-3 rounded-lg bg-emerald-950/20 border border-emerald-500/30 text-xs text-emerald-300 flex items-center gap-2">
                   <span className="text-emerald-400 font-bold">✔</span>
                   <span>All 7 deterministic rules passed. Zero security or transport violations detected.</span>
                 </div>
@@ -948,10 +989,10 @@ export default function StackComposerPage() {
                   {lintReport.findings.map((finding, idx) => (
                     <div
                       key={idx}
-                      className="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800/90 text-xs flex flex-col gap-1.5"
+                      className="p-2.5 rounded-lg bg-zinc-950 border border-white/10 text-xs flex flex-col gap-1.5"
                     >
                       <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-1.5 font-mono">
+                        <div className="flex items-center gap-1.5 font-telemetry">
                           <span
                             className={`text-[10px] px-1.5 py-0.2 rounded border font-semibold uppercase ${severityBadge(
                               finding.severity,
@@ -961,11 +1002,11 @@ export default function StackComposerPage() {
                           </span>
                           <span className="text-zinc-200 font-semibold">{finding.ruleId}</span>
                         </div>
-                        <span className="text-zinc-400 font-mono text-[11px]">
+                        <span className="text-zinc-400 font-telemetry text-[11px]">
                           {finding.penalty > 0 ? `-${finding.penalty} pts` : "info"}
                         </span>
                       </div>
-                      <div className="font-mono text-[11px] text-zinc-400 truncate">
+                      <div className="font-telemetry text-[11px] text-zinc-400 truncate">
                         path: <span className="text-zinc-300">{finding.path}</span>
                       </div>
                       {explainLikeNew && finding.plainEnglish ? (
@@ -985,54 +1026,20 @@ export default function StackComposerPage() {
             </div>
           </div>
 
-          {/* Publish to Registry Banner & Action */}
-          <div className="p-4 rounded-xl bg-zinc-900/90 border border-zinc-800 flex items-center justify-between gap-4">
-            <div>
-              <div className="text-xs font-semibold text-white flex items-center gap-1.5">
-                <span>🌐</span> Publish to VibeStack Registry
-              </div>
-              <p className="text-[11px] text-zinc-400 mt-0.5">
-                Get a shareable URL and install via remote CLI command
-              </p>
-            </div>
-            <button
-              onClick={handlePublishStack}
-              disabled={publishLoading || !lintReport.passed}
-              className={`px-4 py-2 rounded-lg text-xs font-semibold transition shrink-0 flex items-center gap-1.5 ${
-                !lintReport.passed
-                  ? "bg-zinc-800 text-zinc-500 cursor-not-allowed border border-zinc-700/50"
-                  : "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/40"
-              }`}
-            >
-              {publishLoading ? (
-                <span>Publishing...</span>
-              ) : (
-                <>
-                  <span>🚀</span> Publish Stack
-                </>
-              )}
-            </button>
-          </div>
-          {publishError && (
-            <div className="p-2.5 rounded-lg bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs font-mono">
-              {publishError}
-            </div>
-          )}
-
           {/* First 3 Prompts to Run Card */}
           {manifest.prompts && manifest.prompts.length > 0 && (
-            <div className="p-4 rounded-xl bg-gradient-to-b from-zinc-900 to-zinc-950 border border-zinc-800 flex flex-col gap-3">
+            <div className="p-4 rounded-xl tactile-card border border-white/10 flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-white flex items-center gap-1.5">
-                    <span>🚀</span> First 3 Prompts to Run
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-white flex items-center gap-1.5 font-telemetry">
+                    <span>🚀</span> Kickstart Sequence (3 Prompts)
                   </h3>
                   <p className="text-[11px] text-zinc-400 mt-0.5">
-                    Sequenced prompts to paste into your agent after install
+                    Plan → Build → Audit progression to run with your agent
                   </p>
                 </div>
-                <span className="text-[10px] font-mono uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded">
-                  Plan → Build → Audit
+                <span className="text-[10px] font-telemetry uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded">
+                  Amateur Guard
                 </span>
               </div>
 
@@ -1040,17 +1047,17 @@ export default function StackComposerPage() {
                 {manifest.prompts.map((p, idx) => (
                   <div
                     key={idx}
-                    className="p-3 rounded-lg bg-zinc-950/90 border border-zinc-800/80 text-xs flex flex-col gap-1.5"
+                    className="p-3 rounded-lg bg-zinc-950/80 border border-white/10 text-xs flex flex-col gap-1.5"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.2 rounded border bg-blue-500/20 text-blue-300 border-blue-500/30">
+                      <span className="text-[10px] font-telemetry font-bold uppercase tracking-wider px-1.5 py-0.2 rounded border bg-blue-500/20 text-blue-300 border-blue-500/30">
                         {p.stage}
                       </span>
                       <button
                         onClick={() => copyToClipboard(p.prompt, `composer-prompt-${idx}`)}
-                        className="text-[10px] font-mono text-zinc-400 hover:text-white px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 transition"
+                        className="text-[10px] font-telemetry text-zinc-400 hover:text-white px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 transition"
                       >
-                        {copiedKey === `composer-prompt-${idx}` ? "Copied!" : "Copy Prompt"}
+                        {copiedKey === `composer-prompt-${idx}` ? "Copied!" : "Copy"}
                       </button>
                     </div>
                     <div className="font-semibold text-zinc-200 text-xs">{p.title}</div>
@@ -1063,52 +1070,31 @@ export default function StackComposerPage() {
             </div>
           )}
 
-          {/* CLI Terminal Command Box */}
-          <div className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800 flex flex-col gap-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
-                <span>💻</span> Install with VibeStack CLI
-              </span>
-              <span className="text-[10px] font-mono text-zinc-500">Strict mode enabled</span>
-            </div>
-            <div className="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-between font-mono text-xs text-emerald-400 overflow-x-auto">
-              <code>npx @vibestack/cli add ./vibestack.json --strict</code>
-              <button
-                onClick={() =>
-                  copyToClipboard("npx @vibestack/cli add ./vibestack.json --strict", "cli-cmd")
-                }
-                className="ml-3 px-2 py-1 rounded bg-zinc-800 text-zinc-200 hover:bg-zinc-700 text-[11px] shrink-0 transition"
-              >
-                {copiedKey === "cli-cmd" ? "Copied!" : "Copy"}
-              </button>
-            </div>
-          </div>
-
           {/* Export Actions & Previews */}
-          <div className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800 flex flex-col gap-3">
+          <div className="p-4 rounded-xl tactile-card border border-white/10 flex flex-col gap-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-300 font-telemetry">
                 Bundle Artifacts
               </h3>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => copyToClipboard(manifestJson, "manifest-json")}
-                  className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 border border-zinc-700/60 transition flex items-center gap-1"
+                  className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 border border-white/10 transition flex items-center gap-1 font-telemetry"
                 >
-                  <span>📋</span> {copiedKey === "manifest-json" ? "Copied!" : "Copy JSON"}
+                  <span>📋</span> {copiedKey === "manifest-json" ? "Copied!" : "JSON"}
                 </button>
                 <button
                   onClick={downloadManifest}
-                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-medium transition flex items-center gap-1 shadow-sm"
+                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-medium transition flex items-center gap-1 shadow-sm font-telemetry"
                 >
-                  <span>⬇️</span> Download .json
+                  <span>⬇️</span> Download
                 </button>
               </div>
             </div>
 
             {/* Generated .env.example Preview */}
-            <div className="rounded-lg bg-zinc-950 border border-zinc-800/80 overflow-hidden">
-              <div className="px-3 py-1.5 bg-zinc-900/80 border-b border-zinc-800/80 flex items-center justify-between text-[11px] font-mono text-zinc-400">
+            <div className="rounded-lg bg-zinc-950 border border-white/10 overflow-hidden">
+              <div className="px-3 py-1.5 bg-zinc-900/80 border-b border-white/10 flex items-center justify-between text-[11px] font-telemetry text-zinc-400">
                 <span>.env.example</span>
                 <button
                   onClick={() => copyToClipboard(envExample, "env-example")}
@@ -1117,32 +1103,67 @@ export default function StackComposerPage() {
                   {copiedKey === "env-example" ? "Copied!" : "Copy"}
                 </button>
               </div>
-              <pre className="p-3 text-[11px] font-mono text-zinc-300 max-h-32 overflow-y-auto whitespace-pre leading-relaxed">
+              <pre className="p-3 text-[11px] font-telemetry text-zinc-300 max-h-32 overflow-y-auto whitespace-pre leading-relaxed">
                 {envExample}
-              </pre>
-            </div>
-
-            {/* Live JSON Preview */}
-            <div className="rounded-lg bg-zinc-950 border border-zinc-800/80 overflow-hidden">
-              <div className="px-3 py-1.5 bg-zinc-900/80 border-b border-zinc-800/80 flex items-center justify-between text-[11px] font-mono text-zinc-400">
-                <span>vibestack.json (preview)</span>
-                <span className="text-[10px] text-zinc-500">Valid ManifestSchema</span>
-              </div>
-              <pre className="p-3 text-[11px] font-mono text-zinc-300 max-h-56 overflow-y-auto whitespace-pre leading-relaxed">
-                {manifestJson}
               </pre>
             </div>
           </div>
         </section>
       </main>
 
+      {/* Floating Sticky Bottom Terminal Dock */}
+      <footer className="fixed bottom-0 inset-x-0 z-40 bg-zinc-950/90 backdrop-blur-xl border-t border-white/10 px-6 py-3 shadow-2xl">
+        <div className="max-w-[1700px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-4 w-full sm:w-auto">
+            <div
+              className={`px-3 py-1 rounded-lg text-xs font-bold border font-telemetry shrink-0 ${gradeStyles(
+                lintReport.grade,
+              )}`}
+            >
+              Grade {lintReport.grade} ({lintReport.score}/100)
+            </div>
+
+            <div className="flex items-center gap-2 text-xs font-telemetry text-zinc-400 hidden md:flex shrink-0">
+              <span className="h-2 w-2 rounded-full bg-emerald-400"></span>
+              <span>{contextBudget.status.toUpperCase()} (~{contextBudget.estimatedTokens.toLocaleString()} tokens)</span>
+            </div>
+
+            <div className="flex-1 sm:w-[500px] lg:w-[680px] p-2 rounded-lg bg-zinc-900 border border-white/10 font-telemetry text-xs text-emerald-400 truncate flex items-center gap-2">
+              <span className="text-zinc-500 select-none">$</span>
+              <code className="truncate">{liveCliCommand}</code>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+            <button
+              onClick={() => copyToClipboard(liveCliCommand, "dock-cli-cmd")}
+              className="py-2 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow-lg shadow-emerald-950/40 font-telemetry"
+            >
+              <span>{copiedKey === "dock-cli-cmd" ? "✔" : "📋"}</span>
+              <span>{copiedKey === "dock-cli-cmd" ? "Copied Command!" : "Copy CLI Command"}</span>
+            </button>
+            <button
+              onClick={handlePublishStack}
+              disabled={publishLoading || !lintReport.passed}
+              className={`py-2 px-3.5 rounded-lg text-xs font-medium border transition font-telemetry ${
+                !lintReport.passed
+                  ? "bg-zinc-900 text-zinc-600 border-white/5 cursor-not-allowed"
+                  : "bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border-white/10"
+              }`}
+            >
+              {publishLoading ? "Publishing..." : "Publish"}
+            </button>
+          </div>
+        </div>
+      </footer>
+
       {/* ================================================================= */}
       {/* IMPORT FROM GITHUB MODAL                                          */}
       {/* ================================================================= */}
       {isImportModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="max-w-lg w-full bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
-            <div className="px-5 py-4 border-b border-zinc-800 flex items-center justify-between bg-zinc-950/60">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-150">
+          <div className="max-w-lg w-full bg-zinc-900 border border-white/10 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+            <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-zinc-950/60">
               <div className="flex items-center gap-2.5">
                 <span className="text-xl">🐙</span>
                 <div>
@@ -1162,7 +1183,7 @@ export default function StackComposerPage() {
 
             <form onSubmit={handleImportFromGitHub} className="p-5 space-y-4">
               <div>
-                <label className="block text-xs font-mono text-zinc-400 mb-1.5">
+                <label className="block text-xs font-telemetry text-zinc-400 mb-1.5">
                   GitHub Repository URL
                 </label>
                 <input
@@ -1170,31 +1191,9 @@ export default function StackComposerPage() {
                   value={importRepoUrl}
                   onChange={(e) => setImportRepoUrl(e.target.value)}
                   placeholder="https://github.com/owner/repo"
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-200 font-mono focus:outline-none focus:border-emerald-500/50"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-zinc-950 border border-white/10 text-zinc-200 font-telemetry focus:outline-none focus:border-emerald-500/50"
                   autoFocus
                 />
-              </div>
-
-              {/* Suggestions */}
-              <div className="space-y-1.5">
-                <span className="text-[10px] text-zinc-500 uppercase tracking-wider font-mono">
-                  Quick Examples:
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    "https://github.com/upstash/context7-mcp",
-                    "https://github.com/modelcontextprotocol/servers",
-                  ].map((example) => (
-                    <button
-                      key={example}
-                      type="button"
-                      onClick={() => setImportRepoUrl(example)}
-                      className="text-[11px] px-2 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 font-mono transition"
-                    >
-                      {example.replace("https://github.com/", "")}
-                    </button>
-                  ))}
-                </div>
               </div>
 
               {/* Status & Errors */}
@@ -1222,7 +1221,7 @@ export default function StackComposerPage() {
                   disabled={importLoading || !importRepoUrl.trim()}
                   className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-semibold text-white transition flex items-center gap-1.5"
                 >
-                  {importLoading ? "Fetching Repo..." : "Import Stack"}
+                  {importLoading ? "Fetching..." : "Import Stack"}
                 </button>
               </div>
             </form>
@@ -1231,14 +1230,14 @@ export default function StackComposerPage() {
       )}
 
       {/* ================================================================= */}
-      {/* INSPECT SLIDE-OVER / MODAL                                        */}
+      {/* INSPECT & CODE DIFF DRAWER / MODAL                                */}
       {/* ================================================================= */}
       {inspectItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="max-w-2xl w-full bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
-            <div className="px-5 py-4 border-b border-zinc-800 flex items-center justify-between bg-zinc-950/60">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-150">
+          <div className="max-w-3xl w-full bg-zinc-900 border border-white/10 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+            <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-zinc-950/80">
               <div className="flex items-center gap-2.5">
-                <span className="text-base">
+                <span className="text-xl">
                   {inspectItem.category === "mcp"
                     ? "🔌"
                     : inspectItem.category === "skill"
@@ -1248,10 +1247,15 @@ export default function StackComposerPage() {
                 <div>
                   <h3 className="font-semibold text-sm text-zinc-100">{inspectItem.name}</h3>
                   <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-[10px] font-mono text-zinc-400">{inspectItem.id}</span>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400 uppercase">
+                    <span className="text-[10px] font-telemetry text-zinc-400">{inspectItem.id}</span>
+                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400 uppercase font-telemetry">
                       {inspectItem.category}
                     </span>
+                    {inspectItem.tokenWeight && (
+                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-telemetry">
+                        {inspectItem.tokenWeight}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1266,9 +1270,63 @@ export default function StackComposerPage() {
             <div className="p-5 flex-1 overflow-y-auto space-y-4">
               <p className="text-xs text-zinc-300 leading-relaxed">{inspectItem.description}</p>
 
+              {/* Prevents & Best For Badges */}
+              {(inspectItem.prevents || inspectItem.bestFor) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  {inspectItem.prevents && (
+                    <div className="p-2.5 rounded-lg bg-emerald-950/20 border border-emerald-500/30 text-emerald-300">
+                      <span className="font-bold block text-[10px] uppercase font-telemetry text-emerald-400 mb-0.5">
+                        Prevents:
+                      </span>
+                      {inspectItem.prevents}
+                    </div>
+                  )}
+                  {inspectItem.bestFor && (
+                    <div className="p-2.5 rounded-lg bg-blue-950/20 border border-blue-500/30 text-blue-300">
+                      <span className="font-bold block text-[10px] uppercase font-telemetry text-blue-400 mb-0.5">
+                        Best For:
+                      </span>
+                      {inspectItem.bestFor}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Before vs After Code Diff Comparison */}
+              {inspectItem.beforeAfterDiff && (
+                <div className="space-y-2">
+                  <div className="text-xs font-bold text-zinc-200 font-telemetry flex items-center justify-between">
+                    <span>Code Diff: Amateur Mistake vs. VibeStack Guarded</span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="rounded-xl border border-rose-500/30 bg-rose-950/10 p-3 space-y-1.5">
+                      <div className="text-[10px] font-bold font-telemetry uppercase text-rose-400 flex items-center gap-1">
+                        <span>❌</span> Amateur Vulnerable Code
+                      </div>
+                      <pre className="font-telemetry text-[11px] text-rose-200/90 overflow-x-auto whitespace-pre-wrap leading-relaxed">
+                        {inspectItem.beforeAfterDiff.bad}
+                      </pre>
+                    </div>
+                    <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/10 p-3 space-y-1.5">
+                      <div className="text-[10px] font-bold font-telemetry uppercase text-emerald-400 flex items-center gap-1">
+                        <span>✅</span> Guarded Production Code
+                      </div>
+                      <pre className="font-telemetry text-[11px] text-emerald-200/90 overflow-x-auto whitespace-pre-wrap leading-relaxed">
+                        {inspectItem.beforeAfterDiff.good}
+                      </pre>
+                    </div>
+                  </div>
+                  {inspectItem.beforeAfterDiff.explanation && (
+                    <p className="text-[11px] text-zinc-400 italic">
+                      💡 {inspectItem.beforeAfterDiff.explanation}
+                    </p>
+                  )}
+                </div>
+              )}
+
               <div>
-                <span className="text-xs font-mono text-zinc-400 block mb-1.5">Raw Payload:</span>
-                <pre className="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 font-mono text-xs text-zinc-200 overflow-x-auto whitespace-pre-wrap leading-relaxed">
+                <span className="text-xs font-telemetry text-zinc-400 block mb-1.5">Configuration Payload:</span>
+                <pre className="p-3.5 rounded-xl bg-zinc-950 border border-white/10 font-telemetry text-xs text-zinc-200 overflow-x-auto whitespace-pre-wrap leading-relaxed">
                   {inspectItem.category === "mcp"
                     ? JSON.stringify(inspectItem.server, null, 2)
                     : inspectItem.category === "skill"
@@ -1278,10 +1336,10 @@ export default function StackComposerPage() {
               </div>
             </div>
 
-            <div className="px-5 py-3 border-t border-zinc-800 bg-zinc-950/50 flex justify-end">
+            <div className="px-5 py-3 border-t border-white/10 bg-zinc-950/80 flex justify-end">
               <button
                 onClick={() => setInspectItem(null)}
-                className="px-4 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 transition"
+                className="px-4 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 transition font-telemetry"
               >
                 Close
               </button>

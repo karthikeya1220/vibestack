@@ -45,7 +45,7 @@ export function ExploreClient({ initialStacks }: { initialStacks: StoredStack[] 
   }, [initialStacks, search, selectedMcp, gradeFilter]);
 
   const copyInstallCommand = async (slug: string) => {
-    const cmd = `npx @vibestack/cli add http://localhost:3000/api/stacks/${slug} --strict`;
+    const cmd = `vibe add http://localhost:3000/api/stacks/${slug} --strict`;
     try {
       await navigator.clipboard.writeText(cmd);
       setCopiedSlug(slug);
@@ -74,7 +74,7 @@ export function ExploreClient({ initialStacks }: { initialStacks: StoredStack[] 
   return (
     <div className="space-y-6">
       {/* Search & Filter Bar */}
-      <div className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800 flex flex-col md:flex-row items-center gap-3">
+      <div className="p-4 rounded-xl tactile-card border border-white/10 flex flex-col md:flex-row items-center gap-3">
         {/* Search Input */}
         <div className="relative flex-1 w-full">
           <span className="absolute left-3.5 top-2.5 text-zinc-500 text-xs">🔍</span>
@@ -83,16 +83,16 @@ export function ExploreClient({ initialStacks }: { initialStacks: StoredStack[] 
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search stacks by name, slug, or keywords..."
-            className="w-full pl-9 pr-4 py-2 text-xs rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/50"
+            className="w-full pl-9 pr-4 py-2 text-xs rounded-lg bg-zinc-950/80 border border-white/10 text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/50 font-telemetry"
           />
         </div>
 
         {/* MCP Filter */}
-        <div className="flex items-center gap-2 w-full md:w-auto">
+        <div className="flex items-center gap-2 w-full md:w-auto font-telemetry">
           <select
             value={selectedMcp}
             onChange={(e) => setSelectedMcp(e.target.value)}
-            className="px-3 py-2 text-xs rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-300 focus:outline-none focus:border-emerald-500/50 cursor-pointer"
+            className="px-3 py-2 text-xs rounded-lg bg-zinc-950/80 border border-white/10 text-zinc-300 focus:outline-none focus:border-emerald-500/50 cursor-pointer"
           >
             <option value="all">All MCP Tools</option>
             {allMcpNames.map((name) => (
@@ -106,7 +106,7 @@ export function ExploreClient({ initialStacks }: { initialStacks: StoredStack[] 
           <select
             value={gradeFilter}
             onChange={(e) => setGradeFilter(e.target.value)}
-            className="px-3 py-2 text-xs rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-300 focus:outline-none focus:border-emerald-500/50 cursor-pointer"
+            className="px-3 py-2 text-xs rounded-lg bg-zinc-950/80 border border-white/10 text-zinc-300 focus:outline-none focus:border-emerald-500/50 cursor-pointer"
           >
             <option value="all">All Grades</option>
             <option value="A">Grade A (90-100)</option>
@@ -117,10 +117,10 @@ export function ExploreClient({ initialStacks }: { initialStacks: StoredStack[] 
 
       {/* Stack Cards Grid */}
       {filteredStacks.length === 0 ? (
-        <div className="p-12 rounded-2xl bg-zinc-900/40 border border-zinc-800 text-center">
+        <div className="p-12 rounded-2xl tactile-card border border-white/10 text-center">
           <span className="text-3xl block mb-2">📦</span>
-          <h3 className="text-sm font-semibold text-zinc-200">No matching stacks found</h3>
-          <p className="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
+          <h3 className="text-sm font-semibold text-zinc-200 font-telemetry">No matching stacks found</h3>
+          <p className="text-xs text-zinc-400 mt-1 max-w-sm mx-auto">
             Try adjusting your search query or reset the MCP tool filter.
           </p>
           <button
@@ -129,7 +129,7 @@ export function ExploreClient({ initialStacks }: { initialStacks: StoredStack[] 
               setSelectedMcp("all");
               setGradeFilter("all");
             }}
-            className="mt-4 px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-300 transition"
+            className="mt-4 px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-300 transition font-telemetry"
           >
             Reset Filters
           </button>
@@ -145,83 +145,64 @@ export function ExploreClient({ initialStacks }: { initialStacks: StoredStack[] 
             return (
               <div
                 key={stack.slug}
-                className="p-5 rounded-2xl bg-zinc-900/60 hover:bg-zinc-900/90 border border-zinc-800 hover:border-zinc-700 transition flex flex-col justify-between gap-4 group"
+                className="p-5 rounded-2xl tactile-card border border-white/10 transition flex flex-col justify-between gap-4 group hover:border-white/20"
               >
                 <div>
-                  {/* Top Bar with Score / Grade Badge */}
-                  <div className="flex items-start justify-between gap-3 mb-2.5">
-                    <div>
-                      <h3 className="font-bold text-base text-white group-hover:text-emerald-300 transition">
-                        {stack.name}
-                      </h3>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400">
-                          v{stack.manifest.version}
-                        </span>
-                        <span className="font-mono text-[10px] text-zinc-500">
-                          {stack.slug}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div
-                      className={`px-2.5 py-1 rounded-lg border font-mono text-center shrink-0 ${gradeStyles(
+                  <div className="flex items-start justify-between gap-2">
+                    <Link
+                      href={`/stacks/${stack.slug}`}
+                      className="font-bold text-sm text-zinc-100 group-hover:text-emerald-400 transition"
+                    >
+                      {stack.name}
+                    </Link>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold border font-telemetry shrink-0 ${gradeStyles(
                         stack.report.grade,
                       )}`}
                     >
-                      <div className="text-xs font-black">{stack.report.grade}</div>
-                      <div className="text-[10px] opacity-80">{stack.report.score}/100</div>
-                    </div>
+                      Grade {stack.report.grade} ({stack.report.score})
+                    </span>
                   </div>
 
-                  <p className="text-xs text-zinc-400 line-clamp-2 leading-relaxed">
+                  <p className="text-xs text-zinc-400 mt-2 line-clamp-2 leading-relaxed">
                     {stack.description}
                   </p>
 
-                  {/* Components Count */}
-                  <div className="mt-3 flex items-center gap-2 text-[11px] font-mono text-zinc-400">
-                    <span className="px-2 py-0.5 rounded bg-zinc-950 border border-zinc-800">
-                      {mcpCount} MCPs
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-zinc-950 border border-zinc-800">
-                      {skillCount} Skills
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-zinc-950 border border-zinc-800">
-                      {ruleCount} Rules
-                    </span>
+                  <div className="mt-3 flex items-center gap-1.5 flex-wrap">
+                    {mcps.map((m) => (
+                      <span
+                        key={m}
+                        className="font-telemetry text-[10px] px-2 py-0.5 rounded bg-zinc-800/80 text-zinc-300 border border-white/5"
+                      >
+                        {m}
+                      </span>
+                    ))}
                   </div>
-
-                  {/* MCP Pills */}
-                  {mcps.length > 0 && (
-                    <div className="mt-3 flex items-center gap-1.5 flex-wrap">
-                      {mcps.map((mcp) => (
-                        <span
-                          key={mcp}
-                          className="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-950/30 text-emerald-300 border border-emerald-500/20"
-                        >
-                          {mcp}
-                        </span>
-                      ))}
-                    </div>
-                  )}
                 </div>
 
-                {/* Action Buttons */}
-                <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between gap-2">
-                  <button
-                    onClick={() => copyInstallCommand(stack.slug)}
-                    className="text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition font-mono flex items-center gap-1.5 flex-1 justify-center"
-                  >
-                    <span>💻</span>
-                    {copiedSlug === stack.slug ? "Copied Command!" : "Copy `vibe add`"}
-                  </button>
+                <div className="pt-3 border-t border-white/5 flex items-center justify-between text-xs font-telemetry">
+                  <div className="text-zinc-500 text-[11px] flex items-center gap-1.5">
+                    <span>{mcpCount} MCPs</span>
+                    <span>•</span>
+                    <span>{skillCount} Skills</span>
+                    <span>•</span>
+                    <span>{ruleCount} Rules</span>
+                  </div>
 
-                  <Link
-                    href={`/stacks/${stack.slug}`}
-                    className="text-xs px-3 py-1.5 rounded-lg bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-400 hover:text-emerald-300 border border-emerald-500/30 transition font-medium flex items-center gap-1"
-                  >
-                    Inspect <span>→</span>
-                  </Link>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => copyInstallCommand(stack.slug)}
+                      className="text-[11px] px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10 transition flex items-center gap-1"
+                    >
+                      {copiedSlug === stack.slug ? "✔ Copied" : "Copy vibe"}
+                    </button>
+                    <Link
+                      href={`/stacks/${stack.slug}`}
+                      className="text-[11px] px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition font-medium"
+                    >
+                      Inspect →
+                    </Link>
+                  </div>
                 </div>
               </div>
             );

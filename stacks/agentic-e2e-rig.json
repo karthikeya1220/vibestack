@@ -7,12 +7,18 @@
     "playwright": {
       "type": "local",
       "command": "npx",
-      "args": ["-y", "@playwright/mcp@latest"]
+      "args": [
+        "-y",
+        "@playwright/mcp@latest"
+      ]
     },
     "sentry": {
       "type": "local",
       "command": "npx",
-      "args": ["-y", "@sentry/mcp-server@latest"],
+      "args": [
+        "-y",
+        "@sentry/mcp-server@latest"
+      ],
       "env": {
         "SENTRY_AUTH_TOKEN": "{env:SENTRY_AUTH_TOKEN}"
       }
@@ -20,7 +26,10 @@
     "github": {
       "type": "local",
       "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-github@latest"],
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-github@latest"
+      ],
       "env": {
         "GITHUB_PERSONAL_ACCESS_TOKEN": "{env:GITHUB_PERSONAL_ACCESS_TOKEN}"
       }
@@ -40,7 +49,10 @@
     {
       "slug": "typescript-strict",
       "content": "# TypeScript Strict Guardrails\n\n- Enable `strict: true` and `noUncheckedIndexedAccess: true` in tsconfig.\n- Never use `any`. Use `unknown` for unverified data and narrow with Zod or type guards.\n- Avoid non-null assertions (`!`). Prefer explicit null checks or fallback defaults.\n- Type all exported function signatures and public API return values.\n",
-      "globs": ["**/*.ts", "**/*.tsx"]
+      "globs": [
+        "**/*.ts",
+        "**/*.tsx"
+      ]
     },
     {
       "slug": "no-secret-leaks",

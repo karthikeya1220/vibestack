@@ -7,12 +7,18 @@
     "context7": {
       "type": "local",
       "command": "npx",
-      "args": ["-y", "@upstash/context7-mcp@latest"]
+      "args": [
+        "-y",
+        "@upstash/context7-mcp@latest"
+      ]
     },
     "supabase": {
       "type": "local",
       "command": "npx",
-      "args": ["-y", "@supabase/mcp-server-supabase@latest"],
+      "args": [
+        "-y",
+        "@supabase/mcp-server-supabase@latest"
+      ],
       "env": {
         "SUPABASE_ACCESS_TOKEN": "{env:SUPABASE_ACCESS_TOKEN}"
       }
@@ -20,7 +26,10 @@
     "stripe": {
       "type": "local",
       "command": "npx",
-      "args": ["-y", "@stripe/mcp@latest"],
+      "args": [
+        "-y",
+        "@stripe/mcp@latest"
+      ],
       "env": {
         "STRIPE_SECRET_KEY": "{env:STRIPE_SECRET_KEY}"
       }
@@ -48,7 +57,10 @@
     {
       "slug": "typescript-strict",
       "content": "# TypeScript Strict Guardrails\n\n- Enable `strict: true` and `noUncheckedIndexedAccess: true` in tsconfig.\n- Never use `any`. Use `unknown` for unverified data and narrow with Zod or type guards.\n- Avoid non-null assertions (`!`). Prefer explicit null checks or fallback defaults.\n- Type all exported function signatures and public API return values.\n",
-      "globs": ["**/*.ts", "**/*.tsx"]
+      "globs": [
+        "**/*.ts",
+        "**/*.tsx"
+      ]
     },
     {
       "slug": "no-secret-leaks",
@@ -57,7 +69,15 @@
     {
       "slug": "no-idors-or-unvalidated-inputs",
       "content": "# Prevent IDORs & Unvalidated Inputs Policy\n\n- Every public API endpoint and Server Action must validate its payload against a strict Zod schema before processing.\n- NEVER query the database with a user-supplied ID without verifying that the authenticated user owns or has access to that record.\n- Do not expose internal sequential database IDs; prefer UUIDv4 or prefixed nanoids (e.g. `usr_123`, `org_456`).\n- Test authorization boundaries: verify that user A cannot view, edit, or delete user B's resources even with knowledge of the resource ID.\n",
-      "globs": ["**/api/**", "**/actions/**", "**/server/**"]
+      "globs": [
+        "**/api/**",
+        "**/actions/**",
+        "**/server/**"
+      ]
+    },
+    {
+      "slug": "plan-before-editing",
+      "content": "# Plan Architecture Before Editing Policy\n\n- Before modifying existing files or creating new components, produce a clear written execution plan.\n- The plan must explicitly enumerate:\n  1. Affected files and dependency downstream impacts.\n  2. Invariants, security boundaries, and potential error states.\n  3. Verification strategy (unit tests, Playwright checks, typecheck).\n- Only proceed with file edits after the plan is fully formulated.\n"
     }
   ],
   "env": {

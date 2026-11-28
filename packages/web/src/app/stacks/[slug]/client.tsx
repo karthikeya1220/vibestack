@@ -7,12 +7,22 @@ import type { StoredStack } from "@/lib/registry-store";
 export function StackDetailClient({ stack }: { stack: StoredStack }) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [explainLikeNew, setExplainLikeNew] = useState(false);
+  const [checkedSteps, setCheckedSteps] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: false,
+    4: false,
+  });
+
+  const toggleChecklistStep = (step: number) => {
+    setCheckedSteps((prev) => ({ ...prev, [step]: !prev[step] }));
+  };
 
   const manifest = stack.manifest;
   const report = stack.report;
   const mcpEntries = Object.entries(manifest.mcps);
 
-  const cliInstallCommand = `npx @vibestack/cli add http://localhost:3000/api/stacks/${stack.slug} --strict`;
+  const cliInstallCommand = `vibe add http://localhost:3000/api/stacks/${stack.slug} --strict`;
 
   const copyToClipboard = async (text: string, key: string) => {
     try {
@@ -64,13 +74,13 @@ export function StackDetailClient({ stack }: { stack: StoredStack }) {
         return {
           pill: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
           bar: "bg-emerald-500",
-          label: "Optimal",
+          label: "Optimal Budget",
         };
       case "heavy":
         return {
           pill: "bg-amber-500/10 text-amber-400 border-amber-500/30",
           bar: "bg-amber-500",
-          label: "Heavy",
+          label: "Heavy Context",
         };
       case "overloaded":
       default:
@@ -102,31 +112,19 @@ export function StackDetailClient({ stack }: { stack: StoredStack }) {
 
   const promptsToDisplay = manifest.prompts && manifest.prompts.length > 0 ? manifest.prompts : defaultPrompts;
 
-  const stageBadgeStyle = (stage: string) => {
-    switch (stage) {
-      case "plan":
-        return "bg-blue-500/20 text-blue-300 border-blue-500/30";
-      case "build":
-        return "bg-emerald-500/20 text-emerald-300 border-emerald-500/30";
-      case "audit":
-      default:
-        return "bg-amber-500/20 text-amber-300 border-amber-500/30";
-    }
-  };
-
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-16">
       {/* Title & Metadata Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-white/10">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
               {manifest.name}
             </h1>
-            <span className="font-mono text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700">
+            <span className="font-telemetry text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-white/10">
               v{manifest.version}
             </span>
-            <span className="font-mono text-xs px-2 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800">
+            <span className="font-telemetry text-xs px-2 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-white/5">
               {manifest.slug}
             </span>
           </div>
@@ -138,305 +136,255 @@ export function StackDetailClient({ stack }: { stack: StoredStack }) {
         <div className="flex items-center gap-2.5">
           <button
             onClick={() => copyToClipboard(JSON.stringify(manifest, null, 2), "json-manifest")}
-            className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-xs text-zinc-200 border border-zinc-700 transition"
+            className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-xs text-zinc-200 border border-white/10 transition font-telemetry"
           >
             {copiedKey === "json-manifest" ? "Copied!" : "Copy JSON"}
           </button>
           <button
             onClick={downloadJson}
-            className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-medium transition"
+            className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-medium transition shadow-sm font-telemetry"
           >
             Download .json
           </button>
         </div>
       </div>
 
-      {/* Production Readiness Score & Remote CLI Command Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-        {/* Score & Grade Badge */}
-        <div className="md:col-span-5 p-5 rounded-2xl bg-zinc-900/80 border border-zinc-800 flex flex-col justify-between gap-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400 font-mono">
-              Readiness Audit
+      {/* 4-Step Launch Checklist Banner */}
+      <div className="p-4 sm:p-5 rounded-2xl tactile-card border border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-base">🚀</span>
+            <span className="font-bold text-xs uppercase tracking-wider text-zinc-200 font-telemetry">
+              4-Step Launch Sequence
             </span>
-            <span
-              className={`text-xs font-bold px-2.5 py-0.5 rounded font-mono border ${
-                report.passed
-                  ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                  : "bg-rose-500/10 text-rose-400 border-rose-500/30"
-              }`}
-            >
-              {report.passed ? "✔ PASSED" : "✖ FAILED"}
+            <span className="text-[10px] text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20 font-telemetry">
+              {Object.values(checkedSteps).filter(Boolean).length}/4 Verified
             </span>
           </div>
-
-          <div className="grid grid-cols-2 gap-3 items-center my-1">
-            <div className="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-center">
-              <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-mono block">
-                Score
-              </span>
-              <div className="text-3xl font-black font-mono text-white mt-0.5">
-                {report.score}
-                <span className="text-sm font-normal text-zinc-500">/100</span>
-              </div>
-            </div>
-
-            <div className={`p-3.5 rounded-xl border text-center font-mono ${gradeStyles(report.grade)}`}>
-              <span className="text-[10px] uppercase tracking-wider block opacity-80">
-                Grade
-              </span>
-              <div className="text-3xl font-black mt-0.5">{report.grade}</div>
-            </div>
-          </div>
-
-          {/* Context Footprint Meter */}
-          <div className="p-3 rounded-xl bg-zinc-950/80 border border-zinc-800/80 space-y-2">
-            <div className="flex items-center justify-between text-xs font-mono">
-              <span className="text-zinc-400">Context Footprint</span>
-              <span
-                className={`text-[10px] uppercase px-2 py-0.5 rounded border font-semibold ${
-                  budgetStyles(contextBudget.status).pill
-                }`}
-              >
-                {budgetStyles(contextBudget.status).label}
-              </span>
-            </div>
-            <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
-              <div
-                className={`h-full transition-all duration-300 ${budgetStyles(contextBudget.status).bar}`}
-                style={{
-                  width: `${Math.min(100, Math.max(15, (contextBudget.mcpCount / 8) * 100))}%`,
-                }}
-              />
-            </div>
-            <div className="flex items-center justify-between text-[11px] text-zinc-400 font-mono">
-              <span>~{contextBudget.estimatedTokens.toLocaleString()} tokens</span>
-              <span>{contextBudget.mcpCount} MCPs active</span>
-            </div>
-          </div>
-
-          <div className="text-xs text-zinc-400 font-mono flex items-center justify-between pt-1">
-            <span>Deterministic Rules</span>
-            <span className="text-emerald-400">7 Verified</span>
-          </div>
+          <p className="text-xs text-zinc-400 mt-1">
+            Follow these operational checkpoints to verify this bundle with zero guesswork.
+          </p>
         </div>
 
-        {/* Remote CLI Install Command */}
-        <div className="md:col-span-7 p-5 rounded-2xl bg-zinc-900/80 border border-zinc-800 flex flex-col justify-between gap-4">
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs font-semibold uppercase tracking-wider text-zinc-300 font-mono flex items-center gap-1.5">
-                <span>💻</span> 1-Command CLI Remote Install
-              </span>
-              <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">
-                Strict Enabled
-              </span>
-            </div>
-            <p className="text-xs text-zinc-400">
-              Installs this stack bundle directly across OpenCode, Antigravity, and Cursor.
-            </p>
-          </div>
-
-          <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-between font-mono text-xs text-emerald-400 overflow-x-auto">
-            <code>{cliInstallCommand}</code>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full md:w-auto">
+          {[
+            { step: 1, label: "1. vibe add" },
+            { step: 2, label: "2. Fill .env.local" },
+            { step: 3, label: "3. vibe doctor" },
+            { step: 4, label: "4. Run Prompt #1" },
+          ].map((item) => (
             <button
-              onClick={() => copyToClipboard(cliInstallCommand, "cli-install")}
-              className="ml-3 px-3 py-1.5 rounded-lg bg-zinc-800 text-zinc-200 hover:bg-zinc-700 text-xs shrink-0 transition"
+              key={item.step}
+              onClick={() => toggleChecklistStep(item.step)}
+              className={`px-3 py-1.5 rounded-lg border text-xs font-telemetry transition flex items-center justify-between gap-2 ${
+                checkedSteps[item.step]
+                  ? "bg-emerald-950/30 border-emerald-500/40 text-emerald-300"
+                  : "bg-zinc-950/80 border-white/10 text-zinc-400 hover:text-zinc-200"
+              }`}
             >
-              {copiedKey === "cli-install" ? "Copied!" : "Copy Command"}
+              <span>{item.label}</span>
+              <span>{checkedSteps[item.step] ? "✅" : "⚪"}</span>
             </button>
-          </div>
-
-          <div className="text-[11px] text-zinc-500 flex items-center gap-2">
-            <span>• Pre-flight security audit</span>
-            <span>• Automatic .bak backups</span>
-            <span>• Deep-merge preserve user keys</span>
-          </div>
+          ))}
         </div>
       </div>
 
-      {/* First 3 Prompts to Run Card */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-b from-zinc-900 to-zinc-950 border border-zinc-800 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      {/* Audit Telemetry & Context Budget Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* Readiness Score Card */}
+        <div className="p-4 rounded-xl tactile-card border border-white/10 flex items-center justify-between">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-base">🚀</span>
-              <h2 className="text-sm sm:text-base font-bold text-white tracking-tight">
-                First 3 Prompts to Run (Kickstarters)
-              </h2>
-              <span className="text-[10px] font-mono uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded">
-                Plan → Build → Audit
-              </span>
+            <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-telemetry block">
+              Readiness Audit
+            </span>
+            <div className="text-2xl font-black font-telemetry text-white mt-1">
+              {report.score}
+              <span className="text-xs font-normal text-zinc-500">/100</span>
             </div>
-            <p className="text-xs text-zinc-400 mt-1">
-              Paste these prompts sequentially into your AI agent (OpenCode, Antigravity, or Cursor) right after running <code className="text-emerald-400">vibe add</code>.
-            </p>
+            <span className="text-[11px] text-zinc-400 font-telemetry mt-0.5 block">
+              {report.passed ? "✔ 7 rules passed" : "✖ Findings detected"}
+            </span>
+          </div>
+
+          <div
+            className={`px-3 py-1.5 rounded-lg border text-xl font-black font-telemetry ${gradeStyles(
+              report.grade,
+            )}`}
+          >
+            {report.grade}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+        {/* Context Budget Footprint */}
+        <div className="p-4 rounded-xl tactile-card border border-white/10 space-y-2">
+          <div className="flex items-center justify-between text-xs font-telemetry">
+            <span className="text-zinc-400">Context Footprint</span>
+            <span
+              className={`text-[10px] uppercase px-2 py-0.5 rounded border font-semibold ${
+                budgetStyles(contextBudget.status).pill
+              }`}
+            >
+              {budgetStyles(contextBudget.status).label}
+            </span>
+          </div>
+          <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
+            <div
+              className={`h-full transition-all duration-300 ${budgetStyles(contextBudget.status).bar}`}
+              style={{
+                width: `${Math.min(100, Math.max(15, (contextBudget.mcpCount / 8) * 100))}%`,
+              }}
+            />
+          </div>
+          <div className="flex items-center justify-between text-[11px] text-zinc-400 font-telemetry">
+            <span>~{contextBudget.estimatedTokens.toLocaleString()} tokens</span>
+            <span>{contextBudget.mcpCount} MCPs active</span>
+          </div>
+        </div>
+
+        {/* 1-Click CLI Install Box */}
+        <div className="p-4 rounded-xl tactile-card border border-white/10 flex flex-col justify-between gap-2">
+          <div className="flex items-center justify-between text-xs font-telemetry">
+            <span className="text-zinc-400">CLI Install Command</span>
+            <span className="text-emerald-400 text-[10px]">Strict Mode</span>
+          </div>
+          <div className="p-2 rounded bg-zinc-950 border border-white/10 font-telemetry text-xs text-emerald-400 truncate">
+            <code>{cliInstallCommand}</code>
+          </div>
+          <button
+            onClick={() => copyToClipboard(cliInstallCommand, "cli-detail-cmd")}
+            className="w-full py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition flex items-center justify-center gap-1 font-telemetry"
+          >
+            <span>{copiedKey === "cli-detail-cmd" ? "✔ Copied" : "📋 Copy Install Command"}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Kickstarter Prompts Section */}
+      <div className="p-5 sm:p-6 rounded-2xl tactile-card border border-white/10 space-y-4">
+        <div className="flex items-center justify-between border-b border-white/10 pb-3">
+          <div>
+            <h2 className="text-sm font-bold text-white flex items-center gap-2 font-telemetry">
+              <span>🚀</span> Kickstarter Prompts (Plan → Build → Audit)
+            </h2>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Paste these sequentially into your agent after installation
+            </p>
+          </div>
+          <span className="text-[10px] font-telemetry px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">
+            3 Stages
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {promptsToDisplay.map((p, idx) => (
             <div
               key={idx}
-              className="p-4 rounded-xl bg-zinc-950/80 border border-zinc-800 flex flex-col justify-between gap-3 hover:border-zinc-700 transition"
+              className="p-4 rounded-xl bg-zinc-950/80 border border-white/10 flex flex-col justify-between gap-3"
             >
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span
-                    className={`text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${stageBadgeStyle(
-                      p.stage,
-                    )}`}
-                  >
-                    Step {idx + 1}: {p.stage}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[10px] font-telemetry uppercase tracking-wider px-1.5 py-0.2 rounded border bg-blue-500/20 text-blue-300 border-blue-500/30">
+                    Step 0{idx + 1}: {p.stage}
                   </span>
-                  <span className="text-[10px] text-zinc-500 font-mono">#{p.stage}</span>
+                  <button
+                    onClick={() => copyToClipboard(p.prompt, `prompt-${idx}`)}
+                    className="text-[10px] font-telemetry text-zinc-400 hover:text-white px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 transition"
+                  >
+                    {copiedKey === `prompt-${idx}` ? "Copied!" : "Copy"}
+                  </button>
                 </div>
-                <h3 className="text-xs font-bold text-zinc-200">{p.title}</h3>
-                <p className="text-xs text-zinc-400 leading-relaxed font-sans bg-zinc-900/60 p-2.5 rounded-lg border border-zinc-800/80">
-                  {p.prompt}
-                </p>
+                <h3 className="font-semibold text-xs text-zinc-100">{p.title}</h3>
+                <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">{p.prompt}</p>
               </div>
-
-              <button
-                onClick={() => copyToClipboard(p.prompt, `prompt-${idx}`)}
-                className="w-full py-1.5 px-3 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-700/80 text-xs font-mono transition flex items-center justify-center gap-1.5"
-              >
-                <span>{copiedKey === `prompt-${idx}` ? "✔" : "📋"}</span>
-                <span>{copiedKey === `prompt-${idx}` ? "Copied Prompt!" : "Copy Prompt"}</span>
-              </button>
             </div>
           ))}
         </div>
       </div>
 
-      {/* Itemized Audit Findings (if any) with Explain Like I'm New Toggle */}
-      {report.findings.length > 0 && (
-        <div className="p-5 rounded-2xl bg-zinc-900/80 border border-zinc-800 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-300 font-mono">
-              Audit Findings ({report.findings.length})
+      {/* Two-Column Deep Inspection Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Left: Included MCPs, Skills, and Rules */}
+        <div className="space-y-6">
+          {/* MCP Servers List */}
+          <div className="p-5 rounded-2xl tactile-card border border-white/10 space-y-3">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-emerald-400 font-telemetry flex items-center gap-2">
+              <span>🔌</span> Included MCP Servers ({mcpEntries.length})
             </h2>
-            <button
-              onClick={() => setExplainLikeNew(!explainLikeNew)}
-              className={`text-xs px-2.5 py-1 rounded-lg border font-mono transition flex items-center gap-1.5 ${
-                explainLikeNew
-                  ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
-                  : "bg-zinc-800 text-zinc-400 border-zinc-700 hover:text-zinc-200"
-              }`}
-            >
-              <span>💡</span> Explain Like I&apos;m New: {explainLikeNew ? "ON" : "OFF"}
-            </button>
-          </div>
-          <div className="space-y-2">
-            {report.findings.map((f, idx) => (
-              <div
-                key={idx}
-                className="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs flex flex-col gap-1.5 font-mono"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`text-[10px] px-1.5 py-0.5 rounded font-semibold uppercase ${
-                        f.severity === "error"
-                          ? "bg-rose-500/10 text-rose-400 border border-rose-500/20"
-                          : f.severity === "warning"
-                            ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
-                            : "bg-blue-500/10 text-blue-400 border border-blue-500/20"
-                      }`}
-                    >
-                      {f.severity}
-                    </span>
-                    <span className="text-zinc-200 font-bold">{f.ruleId}</span>
-                  </div>
-                  <span className="text-zinc-400">
-                    {f.penalty > 0 ? `-${f.penalty} pts` : "info"}
-                  </span>
-                </div>
-                <div className="text-zinc-400 text-[11px]">
-                  path: <span className="text-zinc-200">{f.path}</span>
-                </div>
-                {explainLikeNew && f.plainEnglish ? (
-                  <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-200 font-sans text-xs leading-relaxed">
-                    <span className="font-semibold block mb-0.5">Why this matters:</span>
-                    {f.plainEnglish}
-                  </div>
-                ) : (
-                  <div className="text-zinc-300 font-sans text-xs">{f.message}</div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Included Components Breakdown */}
-      <div className="space-y-6">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-300 font-mono">
-          Bundle Architecture ({mcpEntries.length} MCPs, {manifest.skills.length} Skills, {manifest.rules.length} Rules)
-        </h2>
-
-        {/* MCP Servers */}
-        <div className="space-y-3">
-          <h3 className="text-xs font-semibold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-            <span>🔌</span> Model Context Protocol Servers ({mcpEntries.length})
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {mcpEntries.map(([name, s]) => (
-              <div key={name} className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 flex flex-col justify-between">
-                <div>
+            <div className="space-y-2.5">
+              {mcpEntries.map(([name, mcp]) => (
+                <div
+                  key={name}
+                  className="p-3 rounded-xl bg-zinc-950/80 border border-white/10 text-xs flex flex-col gap-1"
+                >
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-sm text-white font-mono">{name}</span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">
-                      {s.type}
+                    <span className="font-semibold text-zinc-200 font-telemetry">{name}</span>
+                    <span className="font-telemetry text-[10px] px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400">
+                      {mcp.type}
                     </span>
                   </div>
-                  <div className="mt-2 text-xs font-mono text-zinc-400 bg-zinc-950 p-2 rounded border border-zinc-800/80 truncate">
-                    {s.type === "local" ? `${s.command} ${(s.args ?? []).join(" ")}` : s.url}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Skills */}
-        <div className="space-y-3">
-          <h3 className="text-xs font-semibold text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
-            <span>🧠</span> Agent Skills ({manifest.skills.length})
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {manifest.skills.map((skill) => (
-              <div key={skill.slug} className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800">
-                <span className="font-bold text-sm text-white font-mono">{skill.slug}</span>
-                <div className="mt-2 text-xs text-zinc-400 bg-zinc-950 p-2.5 rounded border border-zinc-800/80 font-mono max-h-28 overflow-y-auto whitespace-pre-wrap leading-relaxed">
-                  {skill.content}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Rules */}
-        <div className="space-y-3">
-          <h3 className="text-xs font-semibold text-purple-400 uppercase tracking-wider flex items-center gap-1.5">
-            <span>🛡️</span> Engineering Rules ({manifest.rules.length})
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {manifest.rules.map((rule) => (
-              <div key={rule.slug} className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-sm text-white font-mono">{rule.slug}</span>
-                  {rule.globs && (
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-500/10 text-purple-300 border border-purple-500/20">
-                      {rule.globs.join(", ")}
-                    </span>
+                  {mcp.type === "local" ? (
+                    <div className="font-telemetry text-[11px] text-zinc-400 truncate">
+                      command: {mcp.command} {(mcp.args ?? []).join(" ")}
+                    </div>
+                  ) : (
+                    <div className="font-telemetry text-[11px] text-zinc-400 truncate">
+                      url: {mcp.url}
+                    </div>
                   )}
                 </div>
-                <div className="mt-2 text-xs text-zinc-400 bg-zinc-950 p-2.5 rounded border border-zinc-800/80 font-mono max-h-28 overflow-y-auto whitespace-pre-wrap leading-relaxed">
-                  {rule.content}
+              ))}
+            </div>
+          </div>
+
+          {/* Skills List */}
+          <div className="p-5 rounded-2xl tactile-card border border-white/10 space-y-3">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-blue-400 font-telemetry flex items-center gap-2">
+              <span>🧠</span> Included Skills ({manifest.skills.length})
+            </h2>
+            <div className="space-y-2.5">
+              {manifest.skills.map((skill) => (
+                <div
+                  key={skill.slug}
+                  className="p-3 rounded-xl bg-zinc-950/80 border border-white/10 text-xs flex flex-col gap-1"
+                >
+                  <span className="font-semibold text-zinc-200 font-telemetry">{skill.slug}</span>
+                  <p className="text-[11px] text-zinc-400 line-clamp-2 leading-relaxed font-mono">
+                    {skill.content.split("\n")[0] || skill.slug}
+                  </p>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Environment Variables & Hints */}
+        <div className="space-y-6">
+          <div className="p-5 rounded-2xl tactile-card border border-white/10 space-y-3">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-amber-400 font-telemetry flex items-center gap-2">
+              <span>🔑</span> Environment Variables ({Object.keys(manifest.env).length})
+            </h2>
+            <div className="space-y-2.5">
+              {Object.entries(manifest.env).map(([key, desc]) => {
+                const hint = manifest.envHints[key];
+                return (
+                  <div
+                    key={key}
+                    className="p-3 rounded-xl bg-zinc-950/80 border border-white/10 text-xs flex flex-col gap-1.5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-telemetry font-bold text-amber-300">${`{${key}}`}</span>
+                    </div>
+                    <p className="text-[11px] text-zinc-300 leading-relaxed">{desc}</p>
+                    {hint && (
+                      <div className="mt-1 p-2 rounded bg-amber-500/10 border border-amber-500/20 text-amber-200 text-[11px] leading-relaxed">
+                        <span className="font-bold">Hint: </span>
+                        {hint}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>
