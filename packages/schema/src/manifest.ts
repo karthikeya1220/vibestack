@@ -2,7 +2,7 @@ import { z } from "zod";
 import { mcpServersSchema } from "./mcp";
 
 /** Identifies a target agent environment that the CLI can install configuration into. */
-export const environmentIdSchema = z.enum(["opencode", "antigravity", "cursor"]);
+export const environmentIdSchema = z.enum(["opencode", "antigravity", "cursor", "claude"]);
 export type EnvironmentId = z.infer<typeof environmentIdSchema>;
 
 /**

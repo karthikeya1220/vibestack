@@ -1,0 +1,21 @@
+{
+  "mcp": {
+    "servers": {
+      "context7": {
+        "type": "remote",
+        "url": "https://mcp.context7.com/mcp"
+      },
+      "localTool": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "@example/mcp@1.0.0"
+        ],
+        "environment": {
+          "KEY": "value"
+        }
+      }
+    }
+  }
+}

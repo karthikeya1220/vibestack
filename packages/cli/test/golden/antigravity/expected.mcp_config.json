@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "context7": {
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp"
+    },
+    "localTool": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@example/mcp@1.0.0"
+      ],
+      "env": {
+        "KEY": "value"
+      }
+    }
+  }
+}

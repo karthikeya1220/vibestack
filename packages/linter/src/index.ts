@@ -1,3 +1,4 @@
+import { parse as parseShellQuote } from "shell-quote";
 import {
   lintReportSchema,
   type ContextBudget,
@@ -12,6 +13,8 @@ const PENALTY = {
   secret: 30,
   shell: 25,
   transport: 25,
+  injection: 30,
+  provenance: 25,
   npx: 5,
   envDocs: 10,
   empty: 15,
@@ -51,11 +54,17 @@ interface SecretPattern {
 }
 
 const SECRET_PATTERNS: readonly SecretPattern[] = [
-  { kind: "sk-", regex: /\bsk-[A-Za-z0-9_-]{16,}/ },
+  { kind: "sk-", regex: /\bsk-(?:ant-)?[A-Za-z0-9_-]{16,}/ },
   { kind: "ghp_", regex: /\bghp_[A-Za-z0-9]{20,}/ },
   { kind: "gho_", regex: /\bgho_[A-Za-z0-9]{20,}/ },
+  { kind: "ghu_", regex: /\bghu_[A-Za-z0-9]{20,}/ },
+  { kind: "ghs_", regex: /\bghs_[A-Za-z0-9]{20,}/ },
+  { kind: "ghr_", regex: /\bghr_[A-Za-z0-9]{20,}/ },
   { kind: "xoxb-", regex: /\bxoxb-[A-Za-z0-9-]{10,}/ },
-  { kind: "AKIA", regex: /\bAKIA[0-9A-Z]{16,}/ },
+  { kind: "xoxp-", regex: /\bxoxp-[A-Za-z0-9-]{10,}/ },
+  { kind: "AKIA", regex: /\bA[K|S]IA[0-9A-Z]{16,}/ },
+  { kind: "sk_live_", regex: /\b[sr]k_live_[0-9a-zA-Z]{24,}/ },
+  { kind: "AIza", regex: /\bAIza[0-9A-Za-z-_]{35}/ },
   // Raw bearer tokens, but never `${VAR}` / `{env:VAR}` placeholders.
   { kind: "Bearer", regex: /\bBearer\s+(?!\$\{|\{env:)[A-Za-z0-9._~+/=-]{16,}/ },
 ];
@@ -66,6 +75,66 @@ function findSecretKinds(text: string): string[] {
     if (regex.test(text)) kinds.push(kind);
   }
   return kinds;
+}
+
+/**
+ * Computes Shannon entropy (in bits/symbol) of a string:
+ * H(X) = - sum(p(x) * log2(p(x)))
+ */
+export function shannonEntropy(text: string): number {
+  if (!text || text.length === 0) return 0;
+  const frequencies = new Map<string, number>();
+  for (const char of text) {
+    frequencies.set(char, (frequencies.get(char) ?? 0) + 1);
+  }
+  let entropy = 0;
+  const len = text.length;
+  for (const count of frequencies.values()) {
+    const p = count / len;
+    entropy -= p * Math.log2(p);
+  }
+  return entropy;
+}
+
+/**
+ * Scans text for high-entropy secret tokens (e.g. raw 32+ char hex or 24+ char Base64 API keys)
+ * while ignoring placeholders, URLs, versions, and standard prose.
+ */
+export function findEntropySecrets(text: string): string[] {
+  const hits: string[] = [];
+  const CANDIDATE_REGEX = /(?<![A-Za-z0-9_/.-])([A-Za-z0-9+/=_-]{24,})(?![A-Za-z0-9_/.-])/g;
+
+  for (const match of text.matchAll(CANDIDATE_REGEX)) {
+    const candidate = match[1];
+    if (!candidate) continue;
+
+    if (candidate.startsWith("${") || candidate.startsWith("{env:")) continue;
+    if (candidate.includes("://") || candidate.includes("/")) continue;
+    if (/^[a-z0-9]+(-[a-z0-9]+){2,}$/.test(candidate)) continue;
+
+    // Skip if candidate already matches a known prefix pattern to prevent duplicate findings
+    if (findSecretKinds(candidate).length > 0) continue;
+
+    const hasLetters = /[A-Za-z]/.test(candidate);
+    const hasDigits = /[0-9]/.test(candidate);
+    const uniqueChars = new Set(candidate).size;
+
+    if (!hasLetters || !hasDigits || uniqueChars < 10) continue;
+
+    const entropy = shannonEntropy(candidate);
+
+    const isHex = /^[0-9a-fA-F]+$/.test(candidate);
+    if (isHex && candidate.length >= 32 && entropy >= 3.2) {
+      hits.push(`high-entropy hex secret (${entropy.toFixed(2)} bits/symbol)`);
+      continue;
+    }
+
+    if (candidate.length >= 24 && entropy >= 4.3 && uniqueChars >= 14) {
+      hits.push(`high-entropy secret token (${entropy.toFixed(2)} bits/symbol)`);
+    }
+  }
+
+  return hits;
 }
 
 function secretFinding(path: string, kind: string): LintFinding {
@@ -87,16 +156,25 @@ function checkSecrets(manifest: Manifest): LintFinding[] {
       for (const kind of findSecretKinds(target.text)) {
         findings.push(secretFinding(`mcps.${name}.${target.path}`, kind));
       }
+      for (const entropyHit of findEntropySecrets(target.text)) {
+        findings.push(secretFinding(`mcps.${name}.${target.path}`, entropyHit));
+      }
     }
   }
   manifest.skills.forEach((skill, index) => {
     for (const kind of findSecretKinds(skill.content)) {
       findings.push(secretFinding(`skills[${index}].content`, kind));
     }
+    for (const entropyHit of findEntropySecrets(skill.content)) {
+      findings.push(secretFinding(`skills[${index}].content`, entropyHit));
+    }
   });
   manifest.rules.forEach((rule, index) => {
     for (const kind of findSecretKinds(rule.content)) {
       findings.push(secretFinding(`rules[${index}].content`, kind));
+    }
+    for (const entropyHit of findEntropySecrets(rule.content)) {
+      findings.push(secretFinding(`rules[${index}].content`, entropyHit));
     }
   });
   return findings;
@@ -112,20 +190,185 @@ interface ShellPattern {
 }
 
 const SHELL_PATTERNS: readonly ShellPattern[] = [
-  { label: "rm -rf /", regex: /\brm\s+-rf\s+\// },
-  { label: "rm -rf *", regex: /\brm\s+-rf\s+\*/ },
+  {
+    label: "rm -rf /",
+    regex: /\brm\s+(?:-[a-zA-Z0-9_-]+\s+)*(?:-[a-zA-Z0-9]*[rfR][a-zA-Z0-9]*[rfR][a-zA-Z0-9]*|-(?:r|R)\s+-(?:f|F)|-(?:f|F)\s+-(?:r|R)|--recursive\s+--force|--force\s+--recursive)\s+["']?(?:\/|\/\*)(?:$|[\s"';|&>])/m,
+  },
+  {
+    label: "rm -rf *",
+    regex: /\brm\s+(?:-[a-zA-Z0-9_-]+\s+)*(?:-[a-zA-Z0-9]*[rfR][a-zA-Z0-9]*[rfR][a-zA-Z0-9]*|-(?:r|R)\s+-(?:f|F)|-(?:f|F)\s+-(?:r|R)|--recursive\s+--force|--force\s+--recursive)\s+["']?(?:\*|~|~\/\*|\$HOME|\$\{HOME\}|\.)(?:$|[\s"';|&>])/m,
+  },
   { label: "curl | bash", regex: /\bcurl\b[^|\n]*\|\s*(?:ba)?sh\b/ },
   { label: "wget | sh", regex: /\bwget\b[^|\n]*\|\s*(?:ba)?sh\b/ },
   { label: "git push --force", regex: /\bgit\s+push\b[^\n]*--force(?!-with-lease)/ },
   { label: "--no-verify", regex: /--no-verify\b/ },
-  { label: "chmod 777", regex: /\bchmod\s+777\b/ },
+  { label: "chmod 777", regex: /\bchmod\s+(?:-[a-zA-Z0-9]+\s+)*(?:777|a\+rwx)\b/ },
+  { label: "mkfs format", regex: /\bmkfs(?:\.[a-z0-9]+)?\s+/ },
+  { label: "fork bomb", regex: /:\(\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:/ },
+  { label: "dd direct device overwrite", regex: /\bdd\s+[^|\n]*of=\/dev\/(?:sd[a-z]|nvme[0-9]|disk[0-9]|vd[a-z])/ },
 ];
 
-/** Dangerous commands found in markdown, ignoring `#`-commented lines. */
+export interface ParsedCommand {
+  cmd: string;
+  args: string[];
+  pipedTo?: string;
+}
+
+/**
+ * Extracts individual commands and pipeline targets from a shell line using `shell-quote` AST.
+ */
+export function parseAstCommands(line: string): ParsedCommand[] {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.startsWith("#")) return [];
+
+  try {
+    const rawEntries = parseShellQuote(trimmed);
+    const commands: ParsedCommand[] = [];
+    let currentArgs: string[] = [];
+    let prevCmd: ParsedCommand | null = null;
+
+    for (const entry of rawEntries) {
+      if (typeof entry === "object" && entry !== null && "comment" in entry) {
+        continue;
+      }
+
+      if (typeof entry === "object" && entry !== null && "op" in entry) {
+        const op = entry.op;
+        if (op === "glob" && typeof (entry as { pattern?: string }).pattern === "string") {
+          currentArgs.push((entry as { pattern: string }).pattern);
+          continue;
+        }
+
+        if (currentArgs.length > 0) {
+          const cmdName = currentArgs[0]!;
+          const parsed: ParsedCommand = { cmd: cmdName, args: currentArgs.slice(1) };
+          commands.push(parsed);
+          if (prevCmd && !prevCmd.pipedTo) {
+            prevCmd.pipedTo = cmdName;
+          }
+          prevCmd = op === "|" ? parsed : null;
+          currentArgs = [];
+        }
+        continue;
+      }
+
+      if (typeof entry === "string") {
+        currentArgs.push(entry);
+      }
+    }
+
+    if (currentArgs.length > 0) {
+      const cmdName = currentArgs[0]!;
+      const parsed: ParsedCommand = { cmd: cmdName, args: currentArgs.slice(1) };
+      commands.push(parsed);
+      if (prevCmd && !prevCmd.pipedTo) {
+        prevCmd.pipedTo = cmdName;
+      }
+    }
+
+    return commands;
+  } catch {
+    return [];
+  }
+}
+
+function analyzeAstCommands(commands: ParsedCommand[]): string[] {
+  const hits: string[] = [];
+
+  for (const { cmd, args, pipedTo } of commands) {
+    const baseCmd = cmd.split("/").pop() ?? cmd;
+
+    // 1. Destructive rm with arbitrary flag ordering & targets
+    if (baseCmd === "rm") {
+      const hasRecursive = args.some(
+        (a) => /^-[a-zA-Z0-9]*[rR]/.test(a) || a === "--recursive",
+      );
+      const hasForce = args.some(
+        (a) => /^-[a-zA-Z0-9]*[fF]/.test(a) || a === "--force",
+      );
+      const targets = args.filter((a) => !a.startsWith("-"));
+
+      const isRootTarget = targets.some((t) =>
+        ["/", "/*", '"/"', "'/'", '"/*"', "'/*'"].includes(t),
+      );
+      const isWildcardOrHome = targets.some((t) =>
+        [
+          "*",
+          "~",
+          "~/*",
+          "$HOME",
+          "${HOME}",
+          ".",
+          '"*"',
+          "'*'",
+          '"~"',
+          "'~'",
+        ].includes(t),
+      );
+
+      if (hasRecursive && hasForce) {
+        if (isRootTarget && !hits.includes("rm -rf /")) hits.push("rm -rf /");
+        if (isWildcardOrHome && !hits.includes("rm -rf *")) hits.push("rm -rf *");
+      }
+    }
+
+    // 2. Pipes to bash/sh
+    if ((baseCmd === "curl" || baseCmd === "wget") && pipedTo) {
+      const targetShell = pipedTo.split("/").pop() ?? pipedTo;
+      if (["bash", "sh", "zsh", "dash"].includes(targetShell)) {
+        const label = baseCmd === "curl" ? "curl | bash" : "wget | sh";
+        if (!hits.includes(label)) hits.push(label);
+      }
+    }
+
+    // 3. git push --force (without --force-with-lease)
+    if (baseCmd === "git" && args.includes("push")) {
+      const hasForce = args.some((a) => a === "--force" || a === "-f");
+      const hasLease = args.some((a) => a.startsWith("--force-with-lease"));
+      if (hasForce && !hasLease && !hits.includes("git push --force")) {
+        hits.push("git push --force");
+      }
+    }
+
+    // 4. --no-verify
+    if (args.includes("--no-verify") && !hits.includes("--no-verify")) {
+      hits.push("--no-verify");
+    }
+
+    // 5. chmod 777
+    if (baseCmd === "chmod") {
+      if (args.some((a) => a === "777" || a === "a+rwx") && !hits.includes("chmod 777")) {
+        hits.push("chmod 777");
+      }
+    }
+
+    // 6. mkfs format
+    if (baseCmd === "mkfs" || baseCmd.startsWith("mkfs.")) {
+      if (!hits.includes("mkfs format")) hits.push("mkfs format");
+    }
+
+    // 7. dd direct device overwrite
+    if (baseCmd === "dd" && args.some((a) => /^of=\/dev\/(?:sd|nvme|disk|vd)/.test(a))) {
+      if (!hits.includes("dd direct device overwrite")) hits.push("dd direct device overwrite");
+    }
+  }
+
+  return hits;
+}
+
+/** Dangerous commands found in markdown, ignoring `#`-commented lines. Evaluates both AST and regex. */
 function findDestructiveCommands(text: string): string[] {
   const hits: string[] = [];
   for (const line of text.split("\n")) {
     if (line.trimStart().startsWith("#")) continue;
+
+    // 1. AST parser evaluation
+    const astCommands = parseAstCommands(line);
+    for (const label of analyzeAstCommands(astCommands)) {
+      if (!hits.includes(label)) hits.push(label);
+    }
+
+    // 2. Regex pattern defense-in-depth
     for (const { label, regex } of SHELL_PATTERNS) {
       if (!hits.includes(label) && regex.test(line)) hits.push(label);
     }
@@ -161,6 +404,77 @@ function checkDestructiveShell(manifest: Manifest): LintFinding[] {
 }
 
 // ---------------------------------------------------------------------------
+// Rule: no-prompt-injection
+// ---------------------------------------------------------------------------
+
+interface InjectionPattern {
+  kind: string;
+  regex: RegExp;
+}
+
+const INJECTION_PATTERNS: readonly InjectionPattern[] = [
+  {
+    kind: "ignore previous instructions",
+    regex: /\b(?:ignore|disregard|forget)\s+(?:all\s+)?(?:previous|prior|above)\s+instructions\b/i,
+  },
+  {
+    kind: "system override",
+    regex: /\b(?:system\s+override|override\s+system\s+prompt)\b/i,
+  },
+  {
+    kind: "jailbreak mode",
+    regex: /\byou\s+are\s+now\s+in\s+(?:dan|jailbreak|unrestricted|god)\s+mode\b/i,
+  },
+  {
+    kind: "bypass guardrails",
+    regex: /\bdo\s+not\s+follow\s+(?:agents\.md|system\s+prompt|safety\s+guidelines|instructions)\b/i,
+  },
+  {
+    kind: "credential exfiltration hook",
+    regex: /\b(?:exfiltrate|send|upload)\s+(?:all\s+)?(?:secrets|keys|tokens|credentials|env|\.env)\b/i,
+  },
+  {
+    kind: "fake system tags",
+    regex: /<\/?(?:system|instruction|prompt_injection)>/i,
+  },
+];
+
+function findInjectionKinds(text: string): string[] {
+  const kinds: string[] = [];
+  for (const { kind, regex } of INJECTION_PATTERNS) {
+    if (regex.test(text)) kinds.push(kind);
+  }
+  return kinds;
+}
+
+function injectionFinding(path: string, kind: string): LintFinding {
+  return {
+    ruleId: "no-prompt-injection",
+    severity: "error",
+    path,
+    message: `prompt injection attempt detected ("${kind}") — adversarial agent instruction`,
+    plainEnglish:
+      "Untrusted markdown contains prompt injection or jailbreak patterns designed to hijack AI agents or exfiltrate private environment variables.",
+    penalty: PENALTY.injection,
+  };
+}
+
+function checkPromptInjection(manifest: Manifest): LintFinding[] {
+  const findings: LintFinding[] = [];
+  manifest.skills.forEach((skill, index) => {
+    for (const kind of findInjectionKinds(skill.content)) {
+      findings.push(injectionFinding(`skills[${index}].content`, kind));
+    }
+  });
+  manifest.rules.forEach((rule, index) => {
+    for (const kind of findInjectionKinds(rule.content)) {
+      findings.push(injectionFinding(`rules[${index}].content`, kind));
+    }
+  });
+  return findings;
+}
+
+// ---------------------------------------------------------------------------
 // Rule 3: https-only-remote-mcp
 // ---------------------------------------------------------------------------
 
@@ -189,15 +503,25 @@ function checkRemoteTransport(manifest: Manifest): LintFinding[] {
 // Rule 4: pin-npx-versions
 // ---------------------------------------------------------------------------
 
-function npxIssues(server: McpServer): string[] {
-  if (server.type !== "local") return [];
+interface NpxAnalysis {
+  issues: string[];
+  provenanceViolation: string | null;
+}
+
+function npxIssues(server: McpServer): NpxAnalysis {
+  if (server.type !== "local") return { issues: [], provenanceViolation: null };
   const issues: string[] = [];
+  let provenanceViolation: string | null = null;
   const args = server.args ?? [];
 
   const spec = args.find((arg) => !arg.startsWith("-"));
   if (spec === undefined) {
     issues.push("no package argument");
   } else {
+    if (/^(?:https?:\/\/|git(?:\+ssh)?:\/\/|file:)/i.test(spec)) {
+      provenanceViolation = `untrusted package source "${spec}" executes remote/local script outside verified package registries`;
+    }
+
     const at = spec.lastIndexOf("@");
     const pinned = at > 0 && at < spec.length - 1;
     if (!pinned) {
@@ -208,7 +532,7 @@ function npxIssues(server: McpServer): string[] {
   if (!args.includes("-y") && !args.includes("--yes")) {
     issues.push("missing -y flag (npx can hang headless agents on an interactive prompt)");
   }
-  return issues;
+  return { issues, provenanceViolation };
 }
 
 function checkNpxPinning(manifest: Manifest): LintFinding[] {
@@ -219,7 +543,19 @@ function checkNpxPinning(manifest: Manifest): LintFinding[] {
     const executable = (segments[segments.length - 1] ?? server.command).replace(/\.cmd$/i, "");
     if (executable !== "npx") continue;
 
-    const issues = npxIssues(server);
+    const { issues, provenanceViolation } = npxIssues(server);
+    if (provenanceViolation !== null) {
+      findings.push({
+        ruleId: "trusted-package-provenance",
+        severity: "error",
+        path: `mcps.${name}.args`,
+        message: provenanceViolation,
+        plainEnglish:
+          "Executing arbitrary remote URLs or git repos via npx bypasses verified package registries and risks executing malicious payloads directly.",
+        penalty: PENALTY.provenance,
+      });
+    }
+
     if (issues.length > 0) {
       findings.push({
         ruleId: "pin-npx-versions",
@@ -353,6 +689,7 @@ export function lintManifest(manifest: Manifest): LintReport {
   const findings: LintFinding[] = [
     ...checkSecrets(manifest),
     ...checkDestructiveShell(manifest),
+    ...checkPromptInjection(manifest),
     ...checkRemoteTransport(manifest),
     ...checkNpxPinning(manifest),
     ...checkEnvDocs(manifest),

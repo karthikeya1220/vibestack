@@ -160,3 +160,16 @@ export function toCursorMcpServer(server: McpServer): CursorMcpServer {
     ...(server.disabled !== undefined ? { disabled: server.disabled } : {}),
   });
 }
+
+// ---------------------------------------------------------------------------
+// Claude Code target shape (`.mcp.json` -> `mcpServers`)
+// ---------------------------------------------------------------------------
+
+export const claudeMcpServerSchema = antigravityMcpServerSchema;
+export type ClaudeMcpServer = AntigravityMcpServer;
+export const toClaudeMcpServer = toAntigravityMcpServer;
+
+export const claudeMcpConfigSchema = z.looseObject({
+  mcpServers: z.record(z.string().min(1), claudeMcpServerSchema),
+});
+

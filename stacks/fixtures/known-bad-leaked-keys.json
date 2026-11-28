@@ -1,0 +1,27 @@
+{
+  "name": "Leaked Credentials & Plain HTTP Stack",
+  "slug": "leaked-credentials-http",
+  "version": "1.0.0",
+  "description": "Stack bundle with live API credentials and unencrypted remote transports",
+  "mcps": {
+    "unencrypted-remote": {
+      "type": "remote",
+      "url": "http://api.remote-insecure.com/mcp",
+      "headers": {
+        "Authorization": "Bearer sk-ant-api03-abcdef12345678901234567890"
+      }
+    },
+    "local-server": {
+      "type": "local",
+      "command": "node",
+      "args": ["server.js"],
+      "env": {
+        "GITHUB_TOKEN": "ghu_123456789012345678901234567890",
+        "SESSION_SECRET": "a8f3b2c1d4e5f67890abcdef1234567890abcdef1234567890abcdef12345678"
+      }
+    }
+  },
+  "skills": [],
+  "rules": [],
+  "env": {}
+}

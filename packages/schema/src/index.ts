@@ -66,5 +66,6 @@ export type Manifest = z.infer<typeof ManifestSchema>;
 export * from "./api";
 export * from "./doctor";
 export * from "./linter";
+export * from "./lockfile";
 export * from "./manifest";
 export * from "./mcp";

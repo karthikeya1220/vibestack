@@ -69,8 +69,25 @@ function isSupabaseConfigured(): boolean {
   );
 }
 
+function checkProductionGuard(): void {
+  // During next build static prerendering (phase-production-build),
+  // Next.js generates static page shells without requiring live database access.
+  if (process.env["NEXT_PHASE"] === "phase-production-build") {
+    return;
+  }
+
+  // In production runtime (deployed containers/serverless),
+  // missing database credentials must fail loudly to prevent silent ephemeral data loss.
+  if (process.env.NODE_ENV === "production" && !isSupabaseConfigured()) {
+    throw new Error(
+      "Production configuration error: NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be configured in production runtime. Ephemeral in-memory fallback is strictly disabled in production to prevent silent data loss.",
+    );
+  }
+}
+
 export const registryStore = {
   async list(): Promise<StoredStack[]> {
+    checkProductionGuard();
     initializeSeeds();
     if (!isSupabaseConfigured()) {
       return Array.from(memoryStore.values()).sort(
@@ -105,13 +122,19 @@ export const registryStore = {
         createdAt: item.created_at,
         updatedAt: item.updated_at,
       }));
-    } catch {
-      // Graceful fallback to memory store if database is unreachable
+    } catch (err) {
+      if (process.env.NODE_ENV === "production") {
+        throw new Error(
+          `Production database failure in registryStore.list(): ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+      // Graceful fallback to memory store if database is unreachable in non-prod
       return Array.from(memoryStore.values());
     }
   },
 
   async get(slug: string): Promise<StoredStack | null> {
+    checkProductionGuard();
     initializeSeeds();
     if (!isSupabaseConfigured()) {
       return memoryStore.get(slug) ?? null;
@@ -146,12 +169,18 @@ export const registryStore = {
         createdAt: first.created_at,
         updatedAt: first.updated_at,
       };
-    } catch {
+    } catch (err) {
+      if (process.env.NODE_ENV === "production") {
+        throw new Error(
+          `Production database failure in registryStore.get(): ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
       return memoryStore.get(slug) ?? null;
     }
   },
 
   async save(manifestInput: unknown): Promise<StoredStack> {
+    checkProductionGuard();
     initializeSeeds();
     const manifest = ManifestSchema.parse(manifestInput);
     const report = lintManifest(manifest);
@@ -179,7 +208,7 @@ export const registryStore = {
     if (isSupabaseConfigured()) {
       try {
         const url = `${process.env["NEXT_PUBLIC_SUPABASE_URL"]}/rest/v1/stacks`;
-        await fetch(url, {
+        const res = await fetch(url, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -197,8 +226,16 @@ export const registryStore = {
             updated_at: record.updatedAt,
           }),
         });
-      } catch {
-        // In-memory already updated
+        if (!res.ok) {
+          throw new Error(`Supabase save failed: ${res.status}`);
+        }
+      } catch (err) {
+        if (process.env.NODE_ENV === "production") {
+          throw new Error(
+            `Production database failure in registryStore.save(): ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
+        // In non-prod dev/test, in-memory already updated
       }
     }
 

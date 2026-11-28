@@ -36,9 +36,12 @@ export async function loadManifest(root: string): Promise<VibeManifest> {
   return parsed.data;
 }
 
-/** Combines the manifest's MCP servers with the root `AGENTS.md` rules (when present). */
+/** Combines the manifest's MCP servers with the root `AGENTS.md` (or `CLAUDE.md`) rules (when present). */
 export async function loadShared(root: string, manifest: VibeManifest): Promise<SharedAgentConfig> {
-  const rules = await readTextIfExists(path.resolve(root, "AGENTS.md"));
+  let rules = await readTextIfExists(path.resolve(root, "AGENTS.md"));
+  if (rules === null) {
+    rules = await readTextIfExists(path.resolve(root, "CLAUDE.md"));
+  }
   const shared = sharedAgentConfigSchema.parse({
     mcpServers: manifest.mcpServers,
     ...(rules !== null ? { rules } : {}),
@@ -153,6 +156,13 @@ export async function detectEnvironments(root: string): Promise<EnvironmentId[]>
   }
   if (await pathExists(path.join(root, ".cursor"))) {
     found.push("cursor");
+  }
+  if (
+    (await pathExists(path.join(root, "CLAUDE.md"))) ||
+    (await pathExists(path.join(root, ".mcp.json"))) ||
+    (await pathExists(path.join(root, ".claude")))
+  ) {
+    found.push("claude");
   }
   return found.length > 0 ? found : ["opencode"];
 }

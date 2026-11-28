@@ -2,6 +2,7 @@ import { environmentIdSchema, type EnvironmentId } from "@vibestack/schema";
 import { CliError } from "../errors";
 import type { EnvironmentAdapter } from "../environment";
 import { antigravityAdapter } from "./antigravity";
+import { claudeAdapter } from "./claude";
 import { cursorAdapter } from "./cursor";
 import { opencodeAdapter } from "./opencode";
 
@@ -10,6 +11,7 @@ export const adapters: Record<EnvironmentId, EnvironmentAdapter> = {
   opencode: opencodeAdapter,
   antigravity: antigravityAdapter,
   cursor: cursorAdapter,
+  claude: claudeAdapter,
 };
 
 /** Resolves an adapter by user-supplied id, failing with a friendly message. */

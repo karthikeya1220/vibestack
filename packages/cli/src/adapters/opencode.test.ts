@@ -91,6 +91,11 @@ describe("opencodeAdapter", () => {
 
     await writeFile(path.join(root, "opencode.json"), JSON.stringify({ mcp: { servers: {} } }));
     const dirty = await inspectEnvironment(root, opencodeAdapter, shared);
-    expect(dirty.files[0]).toEqual({ path: "opencode.json", exists: true, inSync: false });
+    expect(dirty.files[0]).toEqual({
+      path: "opencode.json",
+      exists: true,
+      inSync: false,
+      tampered: true,
+    });
   });
 });

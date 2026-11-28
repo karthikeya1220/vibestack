@@ -12,9 +12,11 @@ import type { JsonObject } from "../merge";
  *
  * - `.cursor/mcp.json`: deep-merged under `mcpServers`; server entries replace
  *   wholesale so transport switches leave no stale keys.
- * - Cursor has no shared rules file in this repo, so shared rules syncing is
- *   skipped; bundle rules become `.cursor/rules/<slug>.mdc` with frontmatter.
- * - Skills: `.cursor/skills/<slug>/SKILL.md`.
+ * - Rules: Cursor natively executes rules via `.cursor/rules/<slug>.mdc` with
+ *   frontmatter globs. Shared root rules are mapped via individual MDC files.
+ * - Skills: `.cursor/skills/<slug>/SKILL.md`. Placed in `.cursor/skills/` for
+ *   agent portability, allowing Cursor Composer and agent prompts to reference
+ *   specialized skill instructions alongside active `.mdc` rules.
  */
 export const cursorAdapter: EnvironmentAdapter = {
   id: "cursor",

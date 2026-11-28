@@ -64,4 +64,24 @@ describe("Registry Store", () => {
 
     await expect(registryStore.save(unsafe)).rejects.toThrow(/failed production readiness lint/);
   });
+
+  it("fails loudly in production mode when Supabase is unconfigured", async () => {
+    const originalEnv = process.env.NODE_ENV;
+    const origUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const origKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    try {
+      // @ts-expect-error force production environment test
+      process.env.NODE_ENV = "production";
+      delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+      delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+      await expect(registryStore.list()).rejects.toThrow(/Production configuration error/);
+    } finally {
+      // @ts-expect-error restore environment
+      process.env.NODE_ENV = originalEnv;
+      if (origUrl) process.env.NEXT_PUBLIC_SUPABASE_URL = origUrl;
+      if (origKey) process.env.SUPABASE_SERVICE_ROLE_KEY = origKey;
+    }
+  });
 });

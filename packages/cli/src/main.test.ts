@@ -137,6 +137,8 @@ describe("vibe add", () => {
     expect(envExample).toContain("# Postgres connection string");
     expect(envExample).toContain("DATABASE_URL=");
     expect((envExample.match(/^API_KEY=/gm) ?? []).length).toBe(1);
+    expect(output()).toContain("Local MCP command(s) to be configured:");
+    expect(output()).toContain("• context7: npx -y @upstash/context7-mcp@latest");
     expect(output()).toContain("Required environment variables");
     expect(output()).toContain("DATABASE_URL — Postgres connection string");
 

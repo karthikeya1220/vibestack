@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { environmentIdSchema } from "./manifest";
 
-/** Result of syncing one config file: created, updated (with a `.bak` backup), or untouched. */
+/** Result of syncing one config file: created, updated, unchanged, removed, or restored. */
 export const fileOutcomeSchema = z.object({
   path: z.string().min(1),
-  outcome: z.enum(["created", "updated", "unchanged"]),
+  outcome: z.enum(["created", "updated", "unchanged", "removed", "restored"]),
   backupPath: z.string().min(1).optional(),
+  diff: z.string().optional(),
 });
 export type FileOutcome = z.infer<typeof fileOutcomeSchema>;
 
@@ -21,6 +22,7 @@ export const fileSyncStateSchema = z.object({
   path: z.string().min(1),
   exists: z.boolean(),
   inSync: z.boolean(),
+  tampered: z.boolean().optional(),
 });
 export type FileSyncState = z.infer<typeof fileSyncStateSchema>;
 

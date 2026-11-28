@@ -11,16 +11,20 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
-    "@vibestack/schema": "workspace:*"
+    "@vibestack/schema": "workspace:*",
+    "shell-quote": "^1.12.0"
   },
   "devDependencies": {
+    "@types/shell-quote": "^1.7.5",
     "tsup": "^8.0.0",
     "vitest": "^3.0.0"
   }

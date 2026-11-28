@@ -26,7 +26,25 @@ export interface SyncResult {
   totalQuarantined: number;
 }
 
-/** Ingests, lints, and verifies external community manifests against VibeStack's 100/100 Grade A rules. */
+/**
+ * Quarantine Threshold & Admission Policy:
+ *
+ * To be admitted into the VibeStack public registry store, a submitted manifest must:
+ * 1. Schema Gate: Strictly validate against `ManifestSchema` (Zod).
+ * 2. Security Gate: Pass `@vibestack/linter` with zero `error`-severity findings:
+ *    - No hardcoded secrets (`no-hardcoded-secrets`)
+ *    - No destructive shell commands across all flag permutations (`no-destructive-shell`)
+ *    - No prompt injections or agent hijacking hooks (`no-prompt-injection`)
+ *    - No insecure remote HTTP transports (`https-only-remote-mcp`)
+ *    - No unverified remote script executions (`trusted-package-provenance`)
+ * 3. Quality & Score Gate: Attain a minimum score of 90/100 (Grade A).
+ *
+ * Tolerance for Warnings:
+ * Stacks scoring 90–99 with non-blocking warnings (e.g. missing `-y` on npx,
+ * undeclared environment variables that deduct <= 10 points) are admitted, and
+ * itemized findings are surfaced to developers. Any error-level finding or cumulative
+ * score < 90 triggers immediate quarantine.
+ */
 export async function syncExternalRegistry(
   entries: ExternalSyncEntry[],
 ): Promise<SyncResult> {
